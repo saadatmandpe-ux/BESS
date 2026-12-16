@@ -1,0 +1,2515 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>سامانه ذخیره‌سازی انرژی باتری (BESS) — تحلیل راهبردی بانک مرکزی و شبیه‌ساز زون صرفه‌جویی</title>
+
+  <!-- فونت فارسی وزیرمتن -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Vazirmatn', 'Tahoma', 'sans-serif'],
+          },
+          colors: {
+            navy: {
+              900: '#0f172a',
+              800: '#1e3a8a',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Vazirmatn', Tahoma, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      line-height: 1.75;
+      overflow-x: hidden;
+    }
+
+    /* جلوگیری کامل از بیرون‌زدگی متن در کارت‌ها */
+    .card-safe {
+      min-width: 0;
+      height: auto;
+      overflow-wrap: break-word;
+      word-wrap: break-word;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ltr {
+      direction: ltr;
+      display: inline-block;
+    }
+
+    /* انیمیشن جریان توان در خطوط SVG */
+    .flow-path {
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transition: stroke 0.25s ease, opacity 0.25s ease;
+    }
+
+    .flow-anim-fwd {
+      stroke-dasharray: 10 8;
+      animation: dashFwd 0.85s linear infinite;
+    }
+
+    @keyframes dashFwd {
+      from { stroke-dashoffset: 36; }
+      to { stroke-dashoffset: 0; }
+    }
+
+    .tab-panel {
+      animation: fadeSlide 0.2s ease-out;
+    }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    input[type="range"] {
+      accent-color: #059669;
+    }
+
+    .toggle-track {
+      direction: ltr;
+      transition: background-color 0.25s ease;
+    }
+
+    .toggle-thumb {
+      transition: transform 0.25s ease;
+    }
+
+    .diag-card {
+      cursor: pointer;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+
+    .diag-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 22px -8px rgba(15, 23, 42, 0.14);
+    }
+
+    .diag-card.active-card {
+      box-shadow: 0 0 0 3px rgba(30, 58, 138, 0.28);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ==================== هدر سراسری چسبان ==================== -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-sm">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-3.5 space-y-3.5">
+
+      <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3.5">
+        <!-- عنوان و زیرعنوان -->
+        <div class="flex items-start sm:items-center gap-3 min-w-0">
+          <div class="w-11 h-11 rounded-2xl bg-navy-900 text-emerald-400 flex items-center justify-center shrink-0 shadow-sm">
+            <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+          </div>
+          <div class="card-safe">
+            <h1 class="text-sm sm:text-base lg:text-lg font-extrabold text-navy-900 leading-snug">
+              سامانه ذخیره‌سازی انرژی باتری (BESS) — تحلیل راهبردی بانک مرکزی و شبیه‌ساز زون صرفه‌جویی
+            </h1>
+            <p class="text-xs text-slate-500 mt-0.5">
+              ارزیابی فنی-اقتصادی مقیاس کلان، پایلوت ۲۵۰ نفره (۴ ساعته) و مقیاس خانگی — تحویل خاورمیانه
+            </p>
+          </div>
+        </div>
+
+        <!-- دو ورودی عددی زنده -->
+        <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div class="flex flex-col sm:flex-row sm:items-center gap-1.5 bg-emerald-50 border border-emerald-200 rounded-2xl px-3 py-1.5">
+            <div class="flex items-center gap-2">
+              <label for="globalBatRate" class="text-xs font-bold text-emerald-950 whitespace-nowrap">قیمت باتری گرید A (میلیون تومان / kWh):</label>
+              <input id="globalBatRate" type="number" min="15" max="120" step="1" value="36"
+                class="w-16 px-2 py-1 rounded-xl border border-emerald-300 bg-white text-xs sm:text-sm font-extrabold text-emerald-900 tabular-nums ltr focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+            <span class="text-[11px] font-semibold text-emerald-800 whitespace-nowrap">حفظ ۷۰٪ توان در ۱۰ سال</span>
+          </div>
+
+          <div class="flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-2xl px-3 py-1.5">
+            <label for="globalUsdRate" class="text-xs font-bold text-amber-950 whitespace-nowrap">نرخ ارز (تومان):</label>
+            <input id="globalUsdRate" type="number" min="50000" max="1500000" step="5000" value="290000"
+              class="w-28 px-2 py-1 rounded-xl border border-amber-300 bg-white text-xs sm:text-sm font-extrabold text-navy-900 tabular-nums ltr focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+        </div>
+      </div>
+
+      <!-- نوار ۵ سربرگ -->
+      <nav class="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1.5 rounded-2xl border border-slate-200" aria-label="ناوبری بخش‌های ارائه">
+        <button type="button" data-tab="tab1" class="nav-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition bg-navy-900 text-white shadow-sm cursor-pointer">
+          ۱. چشم‌انداز راهبردی بانک مرکزی
+        </button>
+        <button type="button" data-tab="tab2" class="nav-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition text-slate-600 hover:text-navy-900 hover:bg-white cursor-pointer">
+          ۲. دیاگرام زنده و شبیه‌ساز زون
+        </button>
+        <button type="button" data-tab="tab3" class="nav-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition text-slate-600 hover:text-navy-900 hover:bg-white cursor-pointer">
+          ۳. سناریوهای شارژ ۲۴ ساعته (فست‌شارژ)
+        </button>
+        <button type="button" data-tab="tab4" class="nav-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition text-slate-600 hover:text-navy-900 hover:bg-white cursor-pointer">
+          ۴. سایزینگ مهندسی و برآورد بودجه
+        </button>
+        <button type="button" data-tab="tab5" class="nav-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition text-slate-600 hover:text-navy-900 hover:bg-white cursor-pointer">
+          ۵. مزایا و هماهنگی فنی
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ==================== بدنه اصلی ==================== -->
+  <main class="max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6 flex-1">
+
+    <!-- =================================================================== -->
+    <!-- سربرگ ۱: چشم‌انداز راهبردی بانک مرکزی (پیش‌فرض فعال)                -->
+    <!-- =================================================================== -->
+    <section id="tab1" class="tab-panel space-y-6">
+
+      <!-- ۱. بنر خلاصه ۳ مقیاس اقتصادی -->
+      <div class="card-safe bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span class="inline-block text-xs font-extrabold px-3 py-1 rounded-full bg-navy-900 text-white mb-2">مقیاس‌بندی اقتصادی (قیمت امروز و برآورد سال ۲۰۲۸)</span>
+            <h2 class="text-base sm:text-xl font-extrabold text-navy-900">
+              مبنای باتری گرید A: <span class="dyn-bat-rate text-emerald-700 tabular-nums">۳۶</span> میلیون تومان/kWh • تضمین حفظ ۷۰٪ توان در ۱۰ سال
+            </h2>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <!-- کارت ۱: مقیاس خانگی -->
+          <div class="card-safe p-5 rounded-2xl bg-emerald-50/70 border-2 border-emerald-600 space-y-3 flex flex-col justify-between">
+            <div class="space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-sm font-extrabold text-emerald-950">مقیاس خانگی — ۴ ساعته</span>
+                <span class="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-emerald-600 text-white">امروز کاملاً به‌صرفه</span>
+              </div>
+              <div class="p-3 rounded-xl bg-white border border-emerald-200 space-y-1.5">
+                <div class="flex justify-between items-center text-xs">
+                  <span class="text-slate-600 font-semibold">BESS خانگی برند برتر (امروز):</span>
+                  <span id="t1HomeToday" class="text-base font-extrabold text-emerald-800 tabular-nums">۳۹۰ میلیون تومان</span>
+                </div>
+                <div class="flex justify-between items-center text-xs">
+                  <span class="text-slate-600 font-semibold">موتور برق مشابه:</span>
+                  <span class="font-extrabold text-red-700 tabular-nums">۳۲۰ میلیون تومان</span>
+                </div>
+                <div class="flex justify-between items-center text-xs pt-1.5 border-t border-emerald-100">
+                  <span class="text-slate-600 font-semibold">برآورد سال ۲۰۲۸:</span>
+                  <span id="t1Home2028" class="text-base font-extrabold text-navy-900 tabular-nums">۲۷۳ میلیون تومان</span>
+                </div>
+              </div>
+              <p class="text-xs text-emerald-950 leading-relaxed">
+                <strong>قابل شارژ با پنل خورشیدی</strong>، بی‌صدا، بدون دود و بدون دغدغه سوخت برای یک واحد ساختمانی.
+              </p>
+            </div>
+          </div>
+
+          <!-- کارت ۲: مقیاس پایلوت زون -->
+          <div class="card-safe p-5 rounded-2xl bg-blue-50/70 border-2 border-blue-600 space-y-3 flex flex-col justify-between">
+            <div class="space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span id="t1PilotTitle" class="text-sm font-extrabold text-navy-900">مقیاس پایلوت زون — ۲۵۰ کارمند / ۲۰۰ kW / ۴۳۰ kWh</span>
+                <span class="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-navy-800 text-white">پایلوت هوشمند (فست‌شارژ 0.5C)</span>
+              </div>
+              <div class="p-3 rounded-xl bg-white border border-blue-200 space-y-1.5">
+                <div class="flex justify-between items-center text-xs">
+                  <span class="text-slate-600 font-semibold">خالص باتری گرید A:</span>
+                  <span id="t1PilotBat" class="font-extrabold text-navy-800 tabular-nums">۱۵.۵ میلیارد تومان</span>
+                </div>
+                <div class="flex justify-between items-center text-xs">
+                  <span class="text-slate-600 font-semibold">کلید در دست امروز:</span>
+                  <span id="t1PilotToday" class="font-extrabold text-navy-900 tabular-nums">~۳۱.۴ میلیارد تومان</span>
+                </div>
+                <div class="flex justify-between items-center text-xs pt-1.5 border-t border-blue-100">
+                  <span class="text-slate-600 font-semibold">برآورد سال ۲۰۲۸:</span>
+                  <span id="t1Pilot2028" class="font-extrabold text-emerald-700 tabular-nums">~۲۲.۰ میلیارد تومان</span>
+                </div>
+              </div>
+              <p id="t1PilotDesc" class="text-xs text-slate-700 leading-relaxed">
+                ۲ کابینت استاندارد ۲۱۵ kWh (جمعاً ۴۳۰ kWh) برای ۲۵۰ کامپیوتر رومیزی با فست‌شارژ 0.5C (کاهش کارکرد دیزل به ۲ ساعت) و سوئیچ زیر ۲۰ میلی‌ثانیه.
+              </p>
+            </div>
+          </div>
+
+          <!-- کارت ۳: مقیاس کلان ۱۰۰۰ کاوا -->
+          <div class="card-safe p-5 rounded-2xl bg-amber-50/70 border-2 border-amber-500 space-y-3 flex flex-col justify-between">
+            <div class="space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-sm font-extrabold text-amber-950">مقیاس کلان — ۱۰۰۰ کاوا / ۲ مگاوات‌ساعت</span>
+                <span class="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-amber-600 text-white">در انتظار نقطه عطف / ۲۰۲۸</span>
+              </div>
+              <div class="p-3 rounded-xl bg-white border border-amber-200 space-y-1.5">
+                <div class="flex justify-between items-center text-xs">
+                  <span class="text-slate-600 font-semibold">خالص باتری گرید A:</span>
+                  <span id="t1MacroBat" class="font-extrabold text-amber-900 tabular-nums">۷۲.۰ میلیارد تومان</span>
+                </div>
+                <div class="flex justify-between items-center text-xs">
+                  <span class="text-slate-600 font-semibold">کلید در دست امروز:</span>
+                  <span id="t1MacroToday" class="font-extrabold text-red-700 tabular-nums">~۱۰۸.۳ میلیارد تومان</span>
+                </div>
+                <div class="flex justify-between items-center text-xs pt-1.5 border-t border-amber-100">
+                  <span class="text-slate-600 font-semibold">برآورد سال ۲۰۲۸:</span>
+                  <span id="t1Macro2028" class="font-extrabold text-emerald-700 tabular-nums">~۷۵.۸ میلیارد تومان</span>
+                </div>
+              </div>
+              <p class="text-xs text-amber-950 leading-relaxed">
+                امروز دیزل در این مقیاس ارزان‌تر است؛ اما با فعال شدن نقاط عطف یا افق ۲۰۲۸ معادله تغییر می‌کند.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ۲. پنل دوگانه راهبردی -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <!-- کارت راست -->
+        <div class="card-safe bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
+          <div class="flex items-center gap-2.5 border-b border-slate-100 pb-3">
+            <span class="w-3 h-7 rounded-full bg-amber-500 shrink-0"></span>
+            <h3 class="text-base font-extrabold text-navy-900">چرا در مقیاس بزرگ ۱۰۰۰ کاوا امروز هنوز به‌صرفه نیست؟</h3>
+          </div>
+          <div class="space-y-3">
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="text-xs sm:text-sm font-extrabold text-navy-900">۱. کاهش قیمت آتی و بلوغ فناوری سدیم-یون</div>
+              <p class="text-xs text-slate-600 mt-1">
+                با تجاری‌سازی نسل جدید باتری‌ها (به‌ویژه سدیم-یون)، هزینه سرمایه‌گذاری تا سال ۲۰۲۸ به‌طور معناداری پایین‌تر خواهد آمد.
+              </p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="text-xs sm:text-sm font-extrabold text-navy-900">۲. شکاف قیمتی با دیزل ژنراتور ۱۲۵۰ کاوا</div>
+              <p class="text-xs text-slate-600 mt-1">
+                برای تأمین ۱۰۰۰ کاوا واقعی در ارتفاع ۱۲۰۰ متر و دمای ۴۰ درجه، دیزل سایلنت برند معتبر چینی (~۱۷۰ هزار دلار معادل <strong id="t1DualDieselCn" class="text-navy-900">۴۹.۳ میلیارد تومان</strong>) همچنان هزینه اولیه بسیار کمتری نسبت به BESS دو مگاوات‌ساعتی (<strong id="t1DualBessNow" class="text-red-700">۱۰۸.۳ میلیارد تومان</strong>) دارد.
+              </p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="text-xs sm:text-sm font-extrabold text-navy-900">۳. یکنواختی تعرفه برق در بانک مرکزی</div>
+              <p class="text-xs text-slate-600 mt-1">
+                قیمت برق در ساعات مختلف شبانه‌روز یکسان است، بنابراین پیک‌سایی (Peak Shaving) در شرایط فعلی مزیت مالی مستقیم ایجاد نمی‌کند.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- کارت چپ -->
+        <div class="card-safe bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
+          <div class="flex items-center gap-2.5 border-b border-slate-100 pb-3">
+            <span class="w-3 h-7 rounded-full bg-emerald-600 shrink-0"></span>
+            <h3 class="text-base font-extrabold text-navy-900">چرا گذار آینده بانک مرکزی به BESS قطعی است؟</h3>
+          </div>
+          <div class="space-y-3">
+            <div class="p-3.5 rounded-xl bg-emerald-50/50 border border-emerald-200">
+              <div class="text-xs sm:text-sm font-extrabold text-emerald-950">۱. امواج بارهای جدید سازمان</div>
+              <p class="text-xs text-slate-700 mt-1">
+                اضافه شدن ایستگاه‌های شارژ <strong>خودروهای برقی (EV)</strong>، <strong>سرورهای هوش مصنوعی (AI)</strong> و بهره‌برداری از <strong>بخش‌ها و واحدهای عملیاتی جدید</strong> سازمان.
+              </p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-emerald-50/50 border border-emerald-200">
+              <div class="text-xs sm:text-sm font-extrabold text-emerald-950">۲. محدودیت ظرفیت شبکه برق شهری</div>
+              <p class="text-xs text-slate-700 mt-1">
+                در صورت ناتوانی شبکه در تأمین بارهای جدید، BESS سریع‌ترین و مطمئن‌ترین راهکار توسعه ظرفیت خواهد بود.
+              </p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-emerald-50/50 border border-emerald-200">
+              <div class="text-xs sm:text-sm font-extrabold text-emerald-950">۳. طرح «کارت انرژی» وزیر نیرو</div>
+              <p class="text-xs text-slate-700 mt-1">
+                تخصیص سهمیه انرژی به اشخاص و سازمان‌ها با نرخ متغیر بر اساس ساعت مصرف، که ذخیره‌سازی انرژی را مستقیماً سودآور می‌کند.
+              </p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-emerald-50/50 border border-emerald-200">
+              <div class="text-xs sm:text-sm font-extrabold text-emerald-950">۴. تاب‌آوری در برابر قطعی برق و محدودیت سوخت</div>
+              <p class="text-xs text-slate-700 mt-1">
+                تشدید ناترازی برق یا دشواری در تأمین مستمر گازوئیل دیزل ژنراتورها، وابستگی صرف به دیزل را پرریسک می‌کند.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ۳. ماتریس تعاملی نقاط عطف تصمیم‌گیری -->
+      <div class="card-safe bg-white rounded-2xl border-2 border-navy-900/15 p-5 sm:p-6 shadow-sm space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <h3 class="text-base sm:text-lg font-extrabold text-navy-900">ماتریس تعاملی نقاط عطف تصمیم‌گیری</h3>
+            <p class="text-xs text-slate-500 mt-0.5">با فعال کردن هر یک از محرک‌های زیر، تغییر در توجیه اقتصادی خرید فوری BESS را مشاهده کنید.</p>
+          </div>
+          <span class="text-xs font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800">شبیه‌ساز زنده تصمیم</span>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button type="button" data-trigger="energyCard" class="tip-toggle text-right p-3.5 rounded-2xl border-2 border-slate-200 bg-slate-50 hover:border-navy-800 transition flex items-center justify-between gap-3 cursor-pointer">
+              <div class="min-w-0">
+                <div class="text-xs font-extrabold text-navy-900">۱. اجرای طرح «کارت انرژی» وزیر نیرو</div>
+                <div class="text-[11px] text-slate-600 mt-0.5">سهمیه و نرخ متغیر ساعتی (توجیه مستقیم پیک‌سایی)</div>
+              </div>
+              <div class="toggle-track w-11 h-6 rounded-full bg-slate-300 p-0.5 shrink-0 flex items-center">
+                <div class="toggle-thumb w-5 h-5 rounded-full bg-white shadow"></div>
+              </div>
+            </button>
+
+            <button type="button" data-trigger="newLoads" class="tip-toggle text-right p-3.5 rounded-2xl border-2 border-slate-200 bg-slate-50 hover:border-navy-800 transition flex items-center justify-between gap-3 cursor-pointer">
+              <div class="min-w-0">
+                <div class="text-xs font-extrabold text-navy-900">۲. اضافه شدن بارهای جدید و محدودیت شبکه</div>
+                <div class="text-[11px] text-slate-600 mt-0.5">خودروهای برقی (EV)، سرورهای AI و بخش‌های جدید</div>
+              </div>
+              <div class="toggle-track w-11 h-6 rounded-full bg-slate-300 p-0.5 shrink-0 flex items-center">
+                <div class="toggle-thumb w-5 h-5 rounded-full bg-white shadow"></div>
+              </div>
+            </button>
+
+            <button type="button" data-trigger="outages" class="tip-toggle text-right p-3.5 rounded-2xl border-2 border-slate-200 bg-slate-50 hover:border-navy-800 transition flex items-center justify-between gap-3 cursor-pointer">
+              <div class="min-w-0">
+                <div class="text-xs font-extrabold text-navy-900">۳. افزایش قطعی‌های مکرر برق شبکه</div>
+                <div class="text-[11px] text-slate-600 mt-0.5">نیاز به برق بدون وقفه زیر ۲۰ میلی‌ثانیه</div>
+              </div>
+              <div class="toggle-track w-11 h-6 rounded-full bg-slate-300 p-0.5 shrink-0 flex items-center">
+                <div class="toggle-thumb w-5 h-5 rounded-full bg-white shadow"></div>
+              </div>
+            </button>
+
+            <button type="button" data-trigger="fuel" class="tip-toggle text-right p-3.5 rounded-2xl border-2 border-slate-200 bg-slate-50 hover:border-navy-800 transition flex items-center justify-between gap-3 cursor-pointer">
+              <div class="min-w-0">
+                <div class="text-xs font-extrabold text-navy-900">۴. محدودیت در تأمین سوخت گازوئیل</div>
+                <div class="text-[11px] text-slate-600 mt-0.5">ریسک وابستگی صرف به دیزل ژنراتور</div>
+              </div>
+              <div class="toggle-track w-11 h-6 rounded-full bg-slate-300 p-0.5 shrink-0 flex items-center">
+                <div class="toggle-thumb w-5 h-5 rounded-full bg-white shadow"></div>
+              </div>
+            </button>
+          </div>
+
+          <!-- گیج تصمیم‌گیری -->
+          <div id="tipResultBox" class="lg:col-span-5 card-safe p-5 rounded-2xl bg-slate-50 border-2 border-slate-200 space-y-3.5 transition-all">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-slate-600">شاخص آمادگی و توجیه خرید فوری BESS</span>
+              <span id="tipScoreText" class="text-2xl font-extrabold text-navy-900 tabular-nums ltr">0%</span>
+            </div>
+            <div class="w-full h-4 rounded-full bg-slate-200 overflow-hidden">
+              <div id="tipGaugeBar" class="h-full bg-slate-500 transition-all duration-500 rounded-full" style="width: 0%;"></div>
+            </div>
+            <div id="tipStatusBadge" class="inline-block text-xs sm:text-sm font-extrabold px-3.5 py-2 rounded-xl bg-slate-200 text-slate-800">
+              وضعیت فعلی: اجرای پایلوت ۲۵۰ نفره و انتظار برای افق ۲۰۲۸ در مقیاس ۱۰۰۰ کاوا
+            </div>
+            <p id="tipExplainText" class="text-xs text-slate-700 leading-relaxed">
+              در شرایط امروز، بهترین تصمیم اجرای پایلوت زون ۲۵۰ نفره برای کسب دانش فنی و رصد بازار برای توسعه مقیاس کلان در سال ۲۰۲۸ است.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- ۴. دو نمودار تحلیلی کنار هم -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- نمودار الف: مقایسه CAPEX مقیاس ۱۰۰۰ کاوا -->
+        <div class="card-safe bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <div>
+            <h3 class="text-sm sm:text-base font-extrabold text-navy-900">مقایسه سرمایه‌گذاری اولیه (CAPEX) در مقیاس ۱۰۰۰ کاوا (میلیارد تومان)</h3>
+            <p class="text-xs text-slate-500 mt-0.5">مقایسه دیزل ۱۲۵۰ کاوا (چینی و غربی) با BESS دو مگاوات‌ساعتی امروز و برآورد سال ۲۰۲۸</p>
+          </div>
+
+          <div class="space-y-4 pt-1">
+            <div class="space-y-1.5">
+              <div class="flex flex-wrap justify-between gap-2 text-xs font-bold">
+                <span class="text-slate-800">دیزل ۱۲۵۰ کاوا چینی (~$170k)</span>
+                <span id="chDieselCnVal" class="text-emerald-700 tabular-nums">۴۹.۳ میلیارد تومان</span>
+              </div>
+              <div class="w-full h-4 rounded-full bg-slate-100 overflow-hidden">
+                <div id="chDieselCnBar" class="h-full bg-emerald-600 rounded-full transition-all duration-300" style="width: 44%;"></div>
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="flex flex-wrap justify-between gap-2 text-xs font-bold">
+                <span class="text-sky-900">BESS دو مگاوات‌ساعتی (برآورد ۲۰۲۸)</span>
+                <span id="chBess2028Val" class="text-sky-700 tabular-nums">~۷۵.۸ میلیارد تومان</span>
+              </div>
+              <div class="w-full h-4 rounded-full bg-slate-100 overflow-hidden">
+                <div id="chBess2028Bar" class="h-full bg-sky-500 rounded-full transition-all duration-300" style="width: 67%;"></div>
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="flex flex-wrap justify-between gap-2 text-xs font-bold">
+                <span class="text-red-900">BESS دو مگاوات‌ساعتی (امروز ۲۰۲۶)</span>
+                <span id="chBessNowVal" class="text-red-700 tabular-nums">~۱۰۸.۳ میلیارد تومان</span>
+              </div>
+              <div class="w-full h-4 rounded-full bg-slate-100 overflow-hidden">
+                <div id="chBessNowBar" class="h-full bg-red-600 rounded-full transition-all duration-300" style="width: 96%;"></div>
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="flex flex-wrap justify-between gap-2 text-xs font-bold">
+                <span class="text-slate-800">دیزل ۱۲۵۰ کاوا غربی (~$390k)</span>
+                <span id="chDieselWestVal" class="text-amber-700 tabular-nums">۱۱۳.۱ میلیارد تومان</span>
+              </div>
+              <div class="w-full h-4 rounded-full bg-slate-100 overflow-hidden">
+                <div id="chDieselWestBar" class="h-full bg-amber-500 rounded-full transition-all duration-300" style="width: 100%;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- نمودار ب: امواج بارهای جدید بانک مرکزی در برابر سقف ظرفیت شبکه -->
+        <div class="card-safe bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between gap-4">
+          <div class="space-y-3">
+            <div>
+              <h3 class="text-sm sm:text-base font-extrabold text-navy-900">امواج بارهای جدید بانک مرکزی در برابر سقف ظرفیت شبکه</h3>
+              <p class="text-xs text-slate-500 mt-0.5">عبور بارهای جدید از سقف انشعاب، ضرورت استقرار BESS را قطعی می‌کند</p>
+            </div>
+
+            <div class="relative p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+              <div class="flex items-center justify-between text-[11px] font-extrabold text-red-700 border-b-2 border-dashed border-red-400 pb-1.5">
+                <span>سقف ظرفیت انشعاب فعلی شبکه برق شهر</span>
+                <span>محدودیت توسعه شبکه</span>
+              </div>
+              <div class="p-2.5 rounded-xl bg-indigo-50 border border-indigo-200 flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-extrabold text-indigo-950">+ موج ۳: سرورهای هوش مصنوعی (AI)</span>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-indigo-200 text-indigo-900">کیفیت توان &lt; ۲۰ ms</span>
+              </div>
+              <div class="p-2.5 rounded-xl bg-sky-50 border border-sky-200 flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-extrabold text-sky-950">+ موج ۲: خودروهای برقی (EV)</span>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-sky-200 text-sky-900">بافر پیک مصرف</span>
+              </div>
+              <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-extrabold text-amber-950">+ موج ۱: بخش‌ها و واحدهای عملیاتی جدید</span>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-amber-200 text-amber-950">بی‌صدا و بدون دود</span>
+              </div>
+              <div class="p-2.5 rounded-xl bg-slate-200/80 border border-slate-300 flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-extrabold text-slate-800">بار پایه فعلی ساختمان بانک مرکزی</span>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-white text-slate-700">تأمین موجود</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ۵. بخش ویژه مقایسه مقیاس خانگی -->
+      <div class="card-safe bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <h3 class="text-base sm:text-lg font-extrabold text-navy-900">
+            مقایسه ویژه مقیاس خانگی: BESS ۴ ساعته در برابر موتور برق کوچک
+          </h3>
+          <span class="text-xs font-extrabold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800">امروز کاملاً به‌صرفه‌تر</span>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <!-- باکس ۱: BESS خانگی -->
+          <div class="card-safe p-5 rounded-2xl bg-emerald-50/70 border-2 border-emerald-600 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h4 class="text-sm sm:text-base font-extrabold text-emerald-950">سیستم BESS خانگی — ۴ ساعته، برند برتر</h4>
+              <span id="t1HomeCardPrices" class="text-xs font-extrabold px-3 py-1 rounded-xl bg-emerald-600 text-white tabular-nums">امروز ۳۹۰ م.ت | برآورد ۲۰۲۸: ۲۷۳ م.ت</span>
+            </div>
+            <ul class="space-y-2 text-xs sm:text-sm text-emerald-950 list-disc pr-5">
+              <li><strong>قابلیت شارژ مستقیم با پنل خورشیدی:</strong> استقلال انرژی واقعی در قطعی‌های طولانی با اتصال مستقیم به پنل خورشیدی بام یا تراس.</li>
+              <li><strong>بدون سر و صدا و آلودگی هوا:</strong> کاملاً مناسب آپارتمان و فضای مسکونی بدون مزاحمت برای همسایگان.</li>
+              <li><strong>بدون دغدغه تأمین، حمل و نگهداری سوخت:</strong> حذف کامل خطر انبارش بنزین و گازوئیل در ساختمان.</li>
+              <li><strong>سوئیچ آنی و عمر ۱۰ ساله:</strong> بدون قطع وسایل حساس خانگی با تضمین حفظ ۷۰٪ توان تا ۱۰ سال.</li>
+            </ul>
+          </div>
+
+          <!-- باکس ۲: موتور برق خانگی -->
+          <div class="card-safe p-5 rounded-2xl bg-red-50/50 border-2 border-red-200 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h4 class="text-sm sm:text-base font-extrabold text-red-950">موتور برق خانگی با توان خروجی یکسان</h4>
+              <span class="text-xs font-extrabold px-3 py-1 rounded-xl bg-red-100 text-red-800 tabular-nums">۳۲۰ میلیون تومان</span>
+            </div>
+            <ul class="space-y-2 text-xs sm:text-sm text-slate-700 list-disc pr-5">
+              <li><strong>دغدغه مداوم تأمین، نگهداری و ایمنی سوخت</strong> (بنزین یا گازوئیل) در زمان بحران و قطعی برق.</li>
+              <li><strong>سر و صدای آزاردهنده و انتشار دود و آلاینده</strong> که استفاده از آن را در آپارتمان بسیار دشوار می‌کند.</li>
+              <li><strong>عدم امکان شارژ با پنل خورشیدی</strong> و نیاز مستمر به سرویس، تعویض روغن و تعمیرات دوره‌ای.</li>
+            </ul>
+          </div>
+        </div>
+
+        <button type="button" id="btnGoToPilot" class="w-full py-3.5 px-5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs sm:text-sm font-extrabold transition shadow-sm cursor-pointer">
+          ورود به شبیه‌ساز زنده پایلوت زون سازمان ←
+        </button>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- سربرگ ۲: دیاگرام زنده و شبیه‌ساز زون (۲۵۰ کارمند)                     -->
+    <!-- =================================================================== -->
+    <section id="tab2" class="tab-panel hidden space-y-6">
+
+      <!-- پنل کنترل‌ها -->
+      <div class="card-safe bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <h2 id="t2HeaderTitle" class="text-base font-extrabold text-navy-900">تنظیمات شبیه‌ساز زون صرفه‌جویی (۲۵۰ کارمند)</h2>
+          <span class="text-xs font-bold px-3 py-1 rounded-lg bg-slate-100 text-slate-700">ارتفاع سایت: ۱۲۰۰ متر | بازه دما: ۱۰- تا ۴۰+ درجه</span>
+        </div>
+
+        <!-- ۳ دکمه حالت عملیاتی -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <button type="button" data-mode="peak" class="mode-btn card-safe text-right p-3.5 rounded-xl border-2 border-amber-500 bg-amber-50/70 transition cursor-pointer">
+            <div class="text-xs font-extrabold text-amber-950">۱. پیک‌سایی ترکیبی</div>
+            <div class="text-[11px] text-slate-600 mt-1">تأمین مشترک شبکه و باتری در اوج بار</div>
+          </button>
+
+          <button type="button" data-mode="chargeSolar" class="mode-btn card-safe text-right p-3.5 rounded-xl border-2 border-slate-200 bg-white hover:border-blue-400 transition cursor-pointer">
+            <div class="text-xs font-extrabold text-navy-900">۲. شارژ شبانه / خورشیدی</div>
+            <div class="text-[11px] text-slate-600 mt-1">شارژ ملایم شبکه + پنل سقفی ۴۰ kWp</div>
+          </button>
+
+          <button type="button" data-mode="dieselHybrid" class="mode-btn card-safe text-right p-3.5 rounded-xl border-2 border-slate-200 bg-white hover:border-red-400 transition cursor-pointer">
+            <div class="text-xs font-extrabold text-navy-900">۳. فست‌شارژ سریع با دیزل (0.5C)</div>
+            <div id="modeDieselSub" class="text-[11px] text-slate-600 mt-1">شارژ ۲۱۵ kW در ۲ ساعت + Soft-Start</div>
+          </button>
+        </div>
+
+        <!-- اسلایدرها و انتخابگر نوع ایستگاه کاری -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="card-safe p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+            <div class="flex justify-between items-center text-xs font-bold">
+              <span class="text-slate-700">تعداد کارمندان زون:</span>
+              <span id="lblEmp" class="text-sm font-extrabold text-emerald-700 tabular-nums">۲۵۰ نفر</span>
+            </div>
+            <input id="slEmp" type="range" min="100" max="500" step="25" value="250" class="w-full cursor-pointer" />
+            <div class="flex justify-between text-[11px] text-slate-400 tabular-nums"><span>۱۰۰</span><span>۲۵۰</span><span>۵۰۰</span></div>
+          </div>
+
+          <div class="card-safe p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+            <div class="text-xs font-bold text-slate-700">نوع ایستگاه کاری کارمندان:</div>
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <button type="button" id="btnPc" class="ws-btn py-2 px-2 rounded-xl text-xs font-extrabold bg-navy-900 text-white shadow-sm transition cursor-pointer">کامپیوتر رومیزی (۱۶۰W)</button>
+              <button type="button" id="btnLaptop" class="ws-btn py-2 px-2 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-300 hover:bg-slate-100 transition cursor-pointer">لپ‌تاپ / تین‌کلاینت (۱۰۰W)</button>
+            </div>
+          </div>
+
+          <div class="card-safe p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+            <div class="flex justify-between items-center text-xs font-bold">
+              <span class="text-slate-700">دمای محیط (ارتفاع ۱۲۰۰متر):</span>
+              <span id="lblTemp" class="text-sm font-extrabold text-navy-800 tabular-nums ltr">+20°C</span>
+            </div>
+            <input id="slTemp" type="range" min="-10" max="40" step="1" value="20" class="w-full cursor-pointer" />
+            <div class="flex justify-between text-[11px] text-slate-400 tabular-nums ltr"><span>-10°C</span><span>+15°C</span><span>+40°C</span></div>
+          </div>
+        </div>
+
+        <!-- نوار تله‌متری زنده -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+            <div class="text-[11px] font-semibold text-emerald-800">توان کل زون</div>
+            <div id="telZoneKw" class="text-base font-extrabold text-emerald-950 tabular-nums ltr mt-0.5">60 kW</div>
+          </div>
+          <div class="p-3 rounded-xl bg-blue-50 border border-blue-200">
+            <div class="text-[11px] font-semibold text-navy-800">ظرفیت باتری مورد نیاز</div>
+            <div id="telBatKwh" class="text-base font-extrabold text-navy-900 tabular-nums ltr mt-0.5">430 kWh</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="text-[11px] font-semibold text-slate-600">درصد شارژ زنده (SoC)</div>
+            <div id="telLiveSoc" class="text-base font-extrabold text-emerald-700 tabular-nums ltr mt-0.5">64%</div>
+          </div>
+          <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-200">
+            <div class="text-[11px] font-semibold text-indigo-800">مصرف کمکی HVAC</div>
+            <div id="telHvacKw" class="text-base font-extrabold text-indigo-950 tabular-nums ltr mt-0.5">~2 kW (2.0%)</div>
+          </div>
+          <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 col-span-2 sm:col-span-1">
+            <div class="text-[11px] font-semibold text-amber-900">وضعیت چیلر و تهویه</div>
+            <div class="text-xs font-extrabold text-amber-950 mt-1">جدا از مدار باتری</div>
+          </div>
+        </div>
+
+        <div id="modeStatusPill" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-50 text-amber-900 border border-amber-200">
+          پیک‌سایی ترکیبی: شبکه تنها ۲۱ kW و باتری ۳۹ kW از بار زون را تأمین می‌کند تا دیماند پیک کاهش یابد.
+        </div>
+      </div>
+
+      <!-- دیاگرام معماری ۳×۳ با کارت‌های HTML/CSS Grid و لایه خطوط SVG -->
+      <div class="card-safe bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-extrabold text-navy-900">دیاگرام معماری زنده (روی هر کارت کلیک کنید)</h2>
+            <p class="text-xs text-slate-500">خطوط متحرک جهت جریان توان را نشان می‌دهند؛ برای مشاهده مشخصات فنی هر بخش روی آن کلیک کنید.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 text-xs font-semibold text-slate-600">
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-600 inline-block"></span>BESS / خورشیدی</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-blue-600 inline-block"></span>شبکه</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-amber-500 inline-block"></span>دیزل</span>
+          </div>
+        </div>
+
+        <div id="diagramWrapper" class="relative p-4 sm:p-6 rounded-2xl bg-slate-50 border border-slate-200">
+          <svg id="diagramSvgOverlay" class="hidden md:block absolute inset-0 w-full h-full pointer-events-none z-0" aria-hidden="true"></svg>
+
+          <div class="relative z-10 space-y-8">
+            <!-- ردیف بالا: منابع -->
+            <div>
+              <div class="text-xs font-extrabold text-slate-500 mb-2">ردیف بالا: منابع تأمین و شارژ</div>
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div id="nodeGrid" data-detail="grid" class="diag-card card-safe bg-white rounded-2xl border-2 border-blue-500 p-4 shadow-sm">
+                  <div class="flex items-center justify-between gap-2 mb-1">
+                    <span class="text-sm font-extrabold text-navy-900">برق شبکه اصلی</span>
+                    <span id="badgeGrid" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800">متصل</span>
+                  </div>
+                  <p class="text-xs text-slate-500">تأمین عادی و شارژ ملایم شبانه</p>
+                  <div id="valGridNode" class="mt-2.5 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-extrabold text-slate-700 tabular-nums">توان دریافتی: ۲۱ kW</div>
+                </div>
+
+                <div id="nodeSolar" data-detail="solar" class="diag-card card-safe bg-white rounded-2xl border-2 border-slate-200 p-4 shadow-sm">
+                  <div class="flex items-center justify-between gap-2 mb-1">
+                    <span id="titleSolarNode" class="text-sm font-extrabold text-emerald-900">پنل خورشیدی سقفی (PV 40 kWp)</span>
+                    <span id="badgeSolarCap" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700">۴۰ kWp</span>
+                  </div>
+                  <p class="text-xs text-slate-500">تولید پاک روی بام برای استقلال ۸ ساعته</p>
+                  <div id="valSolarNode" class="mt-2.5 px-3 py-1.5 rounded-xl bg-emerald-50/60 border border-emerald-200 text-xs font-extrabold text-emerald-800 tabular-nums">تولید فعلی: ۰ kW</div>
+                </div>
+
+                <div id="nodeDiesel" data-detail="diesel" class="diag-card card-safe bg-white rounded-2xl border-2 border-slate-200 p-4 shadow-sm">
+                  <div class="flex items-center justify-between gap-2 mb-1">
+                    <span class="text-sm font-extrabold text-amber-900">دیزل ژنراتور پشتیبان</span>
+                    <span id="badgeDiesel" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">خاموش</span>
+                  </div>
+                  <p id="descDieselNode" class="text-xs text-slate-500">افت توان ارتفاع ۱۲۰۰ متر: ۱۰.۰٪</p>
+                  <div id="valDieselNode" class="mt-2.5 px-3 py-1.5 rounded-xl bg-amber-50/60 border border-amber-200 text-xs font-extrabold text-amber-900 tabular-nums">خروجی فعلی: ۰ kW</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- ردیف میانی: تبدیل و ذخیره -->
+            <div>
+              <div class="text-xs font-extrabold text-emerald-700 mb-2">ردیف میانی: تبدیل توان و ذخیره‌سازی (BESS)</div>
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div id="nodePcs" data-detail="pcs" class="diag-card card-safe bg-white rounded-2xl border-2 border-blue-500 p-4 shadow-sm space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-sm font-extrabold text-navy-900">کلید STS + مبدل PCS</span>
+                    <span id="valPcsCapBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-blue-100 text-navy-800 ltr">200 kW (0.5C)</span>
+                  </div>
+                  <p class="text-xs text-slate-500">اینورتر Grid-Forming (&lt; 20ms) • Soft-Start</p>
+                  <div id="valPcsNode" class="px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-xs font-extrabold text-navy-800">پیک‌سایی فعال: ۳۹ kW (DC → AC)</div>
+                </div>
+
+                <div id="nodeBattery" data-detail="battery" class="diag-card active-card card-safe bg-white rounded-2xl border-2 border-emerald-600 p-4 shadow-md space-y-2.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <span id="titleBatNode" class="text-sm font-extrabold text-emerald-950">۲ کابینت LFP گرید A (۴۳۰ kWh)</span>
+                    <span id="valCoreCap" class="text-[11px] font-extrabold px-2 py-0.5 rounded-lg bg-emerald-600 text-white ltr">430 kWh</span>
+                  </div>
+                  <div class="flex items-center justify-between text-[11px]">
+                    <span class="font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">خنک‌کاری مایع • SoH سال دهم ۷۰٪</span>
+                    <span id="valCoreSoc" class="font-extrabold text-emerald-700 ltr">SoC: 64%</span>
+                  </div>
+                  <div class="w-full h-3 rounded-full bg-slate-200 overflow-hidden">
+                    <div id="barCoreSoc" class="h-full bg-emerald-600 transition-all duration-300" style="width: 64%;"></div>
+                  </div>
+                </div>
+
+                <div id="nodeEms" data-detail="ems" class="diag-card card-safe bg-white rounded-2xl border-2 border-indigo-400 p-4 shadow-sm space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-sm font-extrabold text-indigo-950">سامانه مدیریت هوشمند (BMS/EMS)</span>
+                    <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800">فعال</span>
+                  </div>
+                  <p class="text-xs text-slate-500">پایش سلول، Soft-Start و کنترل HVAC</p>
+                  <div id="boxCoreHvac" class="px-3 py-1.5 rounded-xl bg-indigo-50/70 border border-indigo-200 text-xs font-bold text-indigo-950">
+                    بار کمکی HVAC: ~۲.۰٪ (~۲ kW)
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- ردیف پایین: ساختمان سازمان -->
+            <div>
+              <div class="text-xs font-extrabold text-slate-500 mb-2">ردیف پایین: ساختمان و بارهای سازمان</div>
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div id="nodeZone" data-detail="zone" class="diag-card card-safe bg-emerald-50/60 rounded-2xl border-2 border-emerald-600 p-4 shadow-sm space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <h3 id="titleZoneNode" class="text-sm font-extrabold text-emerald-950">زون فعال ۲۵۰ نفره</h3>
+                    <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-600 text-white">روشن</span>
+                  </div>
+                  <div class="grid grid-cols-3 gap-1.5 text-[11px] text-center">
+                    <div class="bg-white p-1.5 rounded-lg border border-emerald-200">
+                      <div class="text-slate-500">کامپیوترها</div>
+                      <div id="valZonePc" class="font-extrabold text-emerald-700 ltr">34 kW</div>
+                    </div>
+                    <div class="bg-white p-1.5 rounded-lg border border-emerald-200">
+                      <div class="text-slate-500">روشنایی</div>
+                      <div id="valZoneLight" class="font-extrabold text-emerald-700 ltr">18 kW</div>
+                    </div>
+                    <div class="bg-white p-1.5 rounded-lg border border-emerald-200">
+                      <div class="text-slate-500">شبکه</div>
+                      <div id="valZoneNet" class="font-extrabold text-emerald-700 ltr">8 kW</div>
+                    </div>
+                  </div>
+                  <div class="px-3 py-1.5 rounded-xl bg-navy-900 text-white flex justify-between text-xs font-extrabold">
+                    <span>جمع بار زون:</span>
+                    <span id="valZoneTotal" class="text-emerald-400 ltr">60 kW</span>
+                  </div>
+                </div>
+
+                <div id="nodeOff" data-detail="off" class="diag-card card-safe bg-slate-100 rounded-2xl border-2 border-dashed border-slate-300 p-4 flex flex-col justify-between">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-sm font-extrabold text-slate-700">بخش‌های غیرحیاتی</span>
+                    <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-red-100 text-red-700">مصرف قطع / خاموش</span>
+                  </div>
+                  <p class="text-xs text-slate-500 mt-2">
+                    مصرف انرژی خارج از زون قطع می‌شود و کارمندان کلیدی در زون صرفه‌جویی متمرکز می‌گردند.
+                  </p>
+                </div>
+
+                <div id="nodeChiller" data-detail="chiller" class="diag-card card-safe bg-blue-50/70 rounded-2xl border-2 border-blue-200 p-4 flex flex-col justify-between">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-sm font-extrabold text-navy-900">بار سرمایش و گرمایش / چیلر</span>
+                    <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-navy-800">جدا از مدار BESS</span>
+                  </div>
+                  <p class="text-xs text-slate-600 mt-2">
+                    تغذیه مستقل از شبکه، دیزل یا چیلر جذبی برای جلوگیری از بزرگ شدن غیراقتصادی ظرفیت باتری.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- پنل جزئیات فنی بلوک انتخاب‌شده -->
+        <div id="detailBox" class="card-safe p-4 sm:p-5 rounded-2xl bg-navy-900 text-white space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">بازرس فنی جزء انتخاب‌شده</span>
+            <span id="detailMeta" class="text-xs font-bold text-amber-300 ltr">2 × 215 kWh = 430 kWh | LFP Grade A</span>
+          </div>
+          <h3 id="detailTitle" class="text-sm sm:text-base font-extrabold text-white">۲ کابینت باتری LFP گرید A (۴۳۰ کیلووات‌ساعت)</h3>
+          <p id="detailDesc" class="text-xs sm:text-sm text-slate-200 leading-relaxed">
+            دو کابینت استاندارد ۲۱۵ کیلووات‌ساعتی با خنک‌کاری مایع و سلول‌های LFP گرید A که حفظ ۷۰٪ ظرفیت در سال دهم و تأمین ۴ ساعت کامل بار ۶۰ کیلوواتی زون را با نرخ تخلیه آرام 0.25C تضمین می‌کنند.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- سربرگ ۳: سناریوهای شارژ و تخلیه ۲۴ ساعته                             -->
+    <!-- =================================================================== -->
+    <section id="tab3" class="tab-panel hidden space-y-6">
+
+      <!-- ۳ دکمه انتخاب سناریو -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <button type="button" data-scen="peak4h" class="scen-btn card-safe text-right p-4 sm:p-5 rounded-2xl border-2 border-emerald-600 bg-emerald-50/60 transition space-y-1.5 cursor-pointer">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-emerald-900">سناریو ۱</span>
+            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-200 text-emerald-900">دیزل: ۰ ساعت</span>
+          </div>
+          <h3 class="text-sm font-extrabold text-navy-900">پیک‌سایی ۴ ساعته روزانه</h3>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            تخلیه جزیره‌ای از ۱۱ تا ۱۵ در اوج بار و شارژ آرام شبانه از ۰۱ تا ۰۷ با برق شبکه.
+          </p>
+        </button>
+
+        <button type="button" data-scen="solar8h" class="scen-btn card-safe text-right p-4 sm:p-5 rounded-2xl border-2 border-slate-200 bg-white hover:border-amber-400 transition space-y-1.5 cursor-pointer">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-amber-900">سناریو ۲</span>
+            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900">دیزل: ۰ ساعت</span>
+          </div>
+          <h3 class="text-sm font-extrabold text-navy-900">استقلال کامل ۸ ساعته اداری با خورشیدی</h3>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            ترکیب پنل خورشیدی سقفی + BESS از ۰۷ تا ۱۵ بدون برداشت از شبکه در طول روز + شارژ تکمیلی شبانه.
+          </p>
+        </button>
+
+        <button type="button" data-scen="crisis24h" class="scen-btn card-safe text-right p-4 sm:p-5 rounded-2xl border-2 border-slate-200 bg-white hover:border-red-400 transition space-y-1.5 cursor-pointer">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-red-900">سناریو ۳ (صرفاً دیزل + BESS)</span>
+            <span id="scen3Badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-red-100 text-red-800">فقط ۲ ساعت دیزل (۱۰ و ۱۴)</span>
+          </div>
+          <h3 class="text-sm font-extrabold text-navy-900">قطعی کامل شبکه (هیبرید دیزل + BESS بدون خورشیدی)</h3>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            تأمین ۲۴ ساعته صرفاً با ترکیب دیزل ژنراتور و BESS (بدون پنل خورشیدی)؛ انتخاب سرعت فست‌شارژ دیزل در طول روز و خاموشی ۱۰۰٪ در شب.
+          </p>
+        </button>
+      </div>
+
+      <!-- انتخابگر نرخ فست‌شارژ (نمایش ویژه در سناریو ۳) -->
+      <div id="fastChargePanel" class="hidden card-safe bg-red-50/60 rounded-2xl border-2 border-red-200 p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-extrabold text-red-950">انتخابگر سرعت شارژ دیزل ژنراتور (Fast Charge Selector)</h3>
+            <p class="text-xs text-slate-600 mt-0.5">کاهش ساعات کارکرد روزانه دیزل در سناریو ۳ (صرفاً دیزل + BESS و بدون پنل خورشیدی) با بهره‌گیری از فست‌شارژ باتری LFP</p>
+          </div>
+          <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-white text-red-800 border border-red-200">بدون خورشیدی • منحنی CC-CV • سکوت شبانه</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <button type="button" data-crate="0.5C" class="crate-btn card-safe text-right p-3.5 rounded-xl border-2 border-emerald-600 bg-white shadow-sm transition cursor-pointer">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-extrabold text-emerald-900">فست‌شارژ استاندارد 0.5C</span>
+              <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-600 text-white">توصیه‌شده</span>
+            </div>
+            <div class="text-xs font-bold text-navy-900 mt-1">فقط ۲ ساعت دیزل (دو نوبت ۱۰ و ۱۴)</div>
+            <div id="fc05Sub" class="text-[11px] text-slate-500 mt-0.5">شارژ ۲۱۵ kW + بار زون ۶۰ kW = ۲۷۵ kW (دیزل ۳۷۵–۴۰۰ کاوا)</div>
+          </button>
+
+          <button type="button" data-crate="1C" class="crate-btn card-safe text-right p-3.5 rounded-xl border-2 border-slate-200 bg-white/80 hover:border-red-400 transition cursor-pointer">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-extrabold text-red-900">فست‌شارژ فوق‌سریع 1C</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-800">PCS ارتقایافته</span>
+            </div>
+            <div class="text-xs font-bold text-navy-900 mt-1">فقط ۱.۳ ساعت دیزل (۲ نوبت ۴۰ دقیقه‌ای)</div>
+            <div id="fc1cSub" class="text-[11px] text-slate-500 mt-0.5">شارژ ۳۸۰ kW + بار زون ۶۰ kW = ۴۴۰ kW (دیزل ۶۵۰–۷۰۰ کاوا)</div>
+          </button>
+
+          <button type="button" data-crate="0.25C" class="crate-btn card-safe text-right p-3.5 rounded-xl border-2 border-slate-200 bg-white/80 hover:border-slate-400 transition cursor-pointer">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-extrabold text-slate-800">شارژ عادی 0.25C (مقایسه)</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">حالت عادی</span>
+            </div>
+            <div class="text-xs font-bold text-navy-900 mt-1">۴ ساعت دیزل پیوسته (ساعت ۱۱ تا ۱۵)</div>
+            <div id="fc025Sub" class="text-[11px] text-slate-500 mt-0.5">شارژ ۱۱۰ kW + بار زون ۶۰ kW = ۱۷۰ kW (دیزل ۲۲۵–۲۵۰ کاوا)</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- کارت نمودار ۲۴ ساعته تعاملی -->
+      <div class="card-safe bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button id="btnPlay24" type="button" class="px-4 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs sm:text-sm font-bold flex items-center gap-2 transition cursor-pointer">
+              <span id="play24Icon">▶</span>
+              <span id="play24Text">پخش خودکار</span>
+            </button>
+            <span class="text-xs sm:text-sm font-bold text-slate-600">
+              ساعت انتخاب‌شده: <span id="lblHour24" class="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-extrabold tabular-nums ltr">12:00</span>
+            </span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3 text-xs font-semibold text-slate-600">
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-blue-500 inline-block"></span>شبکه</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-amber-500 inline-block"></span>خورشیدی PV</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-red-600 inline-block"></span>دیزل</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-emerald-600 inline-block"></span>تخلیه BESS</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-5 h-0.5 bg-navy-900 inline-block"></span>منحنی SoC (%)</span>
+          </div>
+        </div>
+
+        <!-- نوار خوانش لحظه‌ای ساعت -->
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 text-xs sm:text-sm">
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="telBadge24" class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-600 text-white">پیک‌سایی</span>
+            <span id="telDesc24" class="font-bold text-navy-900">ساعت ۱۲:۰۰ — تأمین ۱۰۰٪ بار زون از باتری LFP.</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 tabular-nums text-xs">
+            <span id="telLoad24" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 font-bold text-slate-800">بار زون: 60 kW</span>
+            <span id="telSource24" class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-800 font-bold">منبع: 0 kW</span>
+            <span id="telBess24" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 font-bold">BESS: -60 kW</span>
+            <span id="telSoc24" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-extrabold">SoC: 72%</span>
+          </div>
+        </div>
+
+        <!-- نمودار SVG ۲۴ ساعته -->
+        <div class="w-full overflow-x-auto">
+          <svg id="chart24Svg" viewBox="0 0 960 300" class="w-full h-auto min-w-[680px] select-none cursor-pointer" xmlns="http://www.w3.org/2000/svg">
+            <g stroke="#e2e8f0" stroke-width="1">
+              <line x1="60" y1="30" x2="900" y2="30" />
+              <line x1="60" y1="80" x2="900" y2="80" />
+              <line x1="60" y1="130" x2="900" y2="130" />
+              <line x1="60" y1="180" x2="900" y2="180" />
+              <line x1="60" y1="230" x2="900" y2="230" stroke="#94a3b8" />
+            </g>
+            <line x1="60" y1="190" x2="900" y2="190" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="5 5" />
+            <text x="895" y="184" text-anchor="end" font-size="10" font-weight="700" fill="#dc2626">کف ذخیره ایمن (20% SoC)</text>
+            <g font-size="11" font-weight="700" fill="#64748b" text-anchor="end">
+              <text id="yAxisTop" x="52" y="34">160 kW</text>
+              <text id="yAxisMid" x="52" y="134">80 kW</text>
+              <text x="52" y="234">0 kW</text>
+            </g>
+            <g font-size="11" font-weight="700" fill="#059669" text-anchor="start">
+              <text x="908" y="34">100%</text>
+              <text x="908" y="134">50%</text>
+              <text x="908" y="234">0%</text>
+            </g>
+            <g id="gBars24"></g>
+            <path id="pathSoc24" fill="none" stroke="#0f172a" stroke-width="3" stroke-linejoin="round" />
+            <g id="gHours24"></g>
+            <line id="cursorLine24" x1="480" y1="25" x2="480" y2="230" stroke="#059669" stroke-width="2" />
+            <circle id="cursorDot24" cx="480" cy="80" r="6" fill="#059669" stroke="#ffffff" stroke-width="2" />
+          </svg>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <span class="text-xs font-bold text-slate-600 shrink-0">انتخاب ساعت (یا کلیک روی نمودار):</span>
+          <input id="slHour24" type="range" min="0" max="23" step="1" value="12" class="w-full cursor-pointer" />
+        </div>
+
+        <!-- ۴ کارت خلاصه عملکرد سناریو -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-slate-100">
+          <div class="p-3 rounded-xl bg-red-50/70 border border-red-200">
+            <div class="text-[11px] font-semibold text-red-900">ساعات کارکرد دیزل در روز</div>
+            <div id="kpi24DieselHrs" class="text-base font-extrabold text-red-700 mt-0.5">۰ ساعت (خاموش)</div>
+          </div>
+          <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200">
+            <div class="text-[11px] font-semibold text-amber-900">حداقل دیزل مورد نیاز (ارتفاع ۱۲۰۰متر)</div>
+            <div id="kpi24DieselSize" class="text-base font-extrabold text-amber-950 mt-0.5">نیاز ندارد</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="text-[11px] font-semibold text-slate-600">مصرف تقریبی گازوئیل روزانه</div>
+            <div id="kpi24Fuel" class="text-base font-extrabold text-navy-900 mt-0.5">۰ لیتر</div>
+          </div>
+          <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200">
+            <div class="text-[11px] font-semibold text-emerald-900">ساعت سکوت کامل شبانه</div>
+            <div id="kpi24Quiet" class="text-base font-extrabold text-emerald-800 mt-0.5">۲۴ ساعت کامل</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- باکس توضیحات فنی ۳ کارته -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="card-safe bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-2">
+          <h4 class="text-sm font-extrabold text-navy-900">۱. چرا دیزل ژنراتور سریع‌تر شارژ می‌کند؟</h4>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            موتور دیزل برای جلوگیری از پدیده <strong>Wet Stacking</strong> (احتراق ناقص و دوده) باید در بار بهینه ۷۵ تا ۸۵ درصد کار کند؛ بنابراین با حداکثر توان مجاز باتری را سریع پر کرده و خاموش می‌شود. اما شارژ شبانه با شبکه عمداً آهسته است تا عمر سلول‌ها حفظ شود.
+          </p>
+        </div>
+
+        <div class="card-safe bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-2">
+          <h4 class="text-sm font-extrabold text-navy-900">۲. هماهنگی نرم‌افزاری Soft-Start</h4>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            هنگام ورود دیزل ژنراتور به مدار، اینورتر PCS توان شارژ را به‌صورت ناگهانی روی دیزل نمی‌اندازد، بلکه با شیب نرم (<strong>Soft-Start / Ramp Rate</strong>) جریان را ظرف چند ثانیه بالا می‌برد تا از افت فرکانس یا خاموشی دیزل جلوگیری شود.
+          </p>
+        </div>
+
+        <div class="card-safe bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-2">
+          <h4 class="text-sm font-extrabold text-navy-900">۳. تفاوت درصد شارژ زنده (SoC) با سلامت باتری (SoH)</h4>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            <strong>SoC</strong> درصد شارژ همین لحظه باتری است که هر روز بین ۱۰٪ تا ۱۰۰٪ نوسان دارد. <strong>SoH</strong> سلامت کل باتری در طول سال‌هاست (حفظ ۷۰٪ ظرفیت در سال دهم). ظرفیت طراحی‌شده تضمین می‌کند در سال دهم نیز ۴ ساعت کامل زون تأمین شود.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- سربرگ ۴: سایزینگ مهندسی و برآورد بودجه                               -->
+    <!-- =================================================================== -->
+    <section id="tab4" class="tab-panel hidden space-y-6">
+
+      <!-- قیف سایزینگ ۴ مرحله‌ای پویا -->
+      <div class="card-safe bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-extrabold text-navy-900">۱. قیف سایزینگ مهندسی (متصل به تنظیمات سربرگ ۲)</h2>
+            <p id="t4FunnelSub" class="text-xs text-slate-500 mt-0.5">مبنای فعلی: ۲۵۰ کارمند • کامپیوتر رومیزی + روشنایی و شبکه</p>
+          </div>
+          <span class="text-xs font-extrabold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800">تضمین ۴ ساعت تا سال دهم</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div class="card-safe p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
+            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-800">گام ۱: بار کل زون</span>
+            <div id="fStep0Val" class="text-2xl font-extrabold text-navy-900 tabular-nums ltr">60 kW</div>
+            <div class="text-[11px] text-slate-500">کامپیوترها + روشنایی + شبکه</div>
+          </div>
+
+          <div class="card-safe p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
+            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-800">گام ۲: انرژی مفید ۴ ساعت</span>
+            <div id="fStep1Val" class="text-2xl font-extrabold text-navy-900 tabular-nums ltr">240 kWh</div>
+            <div id="fStep1Eq" class="text-[11px] font-bold text-slate-600 ltr">60 kW × 4 h = 240 kWh</div>
+          </div>
+
+          <div class="card-safe p-4 rounded-2xl bg-blue-50/60 border border-blue-200 space-y-1.5">
+            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-blue-200 text-blue-900">گام ۳: جبران تلفات (BoL)</span>
+            <div id="fStep2Val" class="text-2xl font-extrabold text-navy-800 tabular-nums ltr">299 kWh</div>
+            <div class="text-[11px] font-bold text-navy-800 ltr">DoD 90% × η 93% × Aux 96%</div>
+          </div>
+
+          <div class="card-safe p-4 rounded-2xl bg-emerald-50 border-2 border-emerald-600 space-y-1.5">
+            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-600 text-white">گام ۴: حفظ ۷۰٪ در سال دهم</span>
+            <div id="fStep3Val" class="text-xl font-extrabold text-emerald-700 tabular-nums ltr">427 ➔ 430 kWh</div>
+            <div id="fStep3Eq" class="text-[11px] font-bold text-emerald-900">۲ کابینت ۲۱۵ kWh (PCS 200 kW • فست‌شارژ 0.5C)</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- چرا دقیقاً این پیکربندی کابینتی؟ -->
+      <div class="card-safe bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <h2 id="t4CabTitle" class="text-base font-extrabold text-navy-900">۲. چرا دقیقاً ۲ کابینت استاندارد ۲۱۵ kWh (= ۴۳۰ kWh)؟</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+            <div class="text-xs font-extrabold text-navy-900">تطابق دقیق بدون ظرفیت مازاد</div>
+            <p id="t4CabCard1Desc" class="text-xs text-slate-600">نیاز سال دهم ۴۲۷ kWh است و سامانه طراحی‌شده با ظرفیت ۴۳۰ kWh بدون تحمیل هزینه اضافه این نیاز را پوشش می‌دهد.</p>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+            <div class="text-xs font-extrabold text-navy-900">استاندارد پرفروش C&amp;I</div>
+            <p class="text-xs text-slate-600">کابینت ۲۱۵ kWh با خنک‌کاری مایع یکی از در دسترس‌ترین محصولات استاندارد بازار خاورمیانه است.</p>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+            <div class="text-xs font-extrabold text-navy-900">افزونگی (Redundancy) در سرویس</div>
+            <p class="text-xs text-slate-600">در زمان سرویس یا خطای یک کابینت، کابینت دوم در مدار می‌ماند و ۵۰٪ ظرفیت زون حفظ می‌شود.</p>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+            <div class="text-xs font-extrabold text-navy-900">جانمایی و توسعه آسان</div>
+            <p class="text-xs text-slate-600">ابعاد کوچک کمدی با امکان افزودن کابینت جدید به‌صورت موازی در صورت افزایش بار سازمان.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- جدول ۵ ردیفه بودجه تحویل خاورمیانه -->
+      <div class="card-safe bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div>
+          <h2 class="text-base font-extrabold text-navy-900">۳. جدول برآورد بودجه تحویل خاورمیانه (دلار و میلیارد تومان)</h2>
+          <p class="text-xs text-slate-500 mt-0.5">
+            نرخ باتری گرید A: <strong class="dyn-bat-rate text-emerald-700">۳۶</strong> میلیون تومان/kWh | نرخ ارز: <strong id="t4UsdDisp" class="text-navy-900">۲۹۰٬۰۰۰</strong> تومان
+          </p>
+        </div>
+
+        <div class="overflow-x-auto rounded-xl border border-slate-200">
+          <table class="w-full text-right border-collapse text-xs sm:text-sm min-w-[880px]">
+            <thead>
+              <tr class="bg-navy-900 text-white">
+                <th class="p-3.5 font-bold">گزینه و پیکربندی</th>
+                <th class="p-3.5 font-bold">ظرفیت اسمی</th>
+                <th class="p-3.5 font-bold">هزینه خالص باتری (امروز)</th>
+                <th class="p-3.5 font-bold">برآورد کلید در دست امروز (میلیارد تومان / دلار)</th>
+                <th class="p-3.5 font-bold bg-emerald-800">برآورد سال ۲۰۲۸ (میلیارد تومان)</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200">
+              <tr class="hover:bg-slate-50">
+                <td id="b1Title" class="p-3.5 font-bold text-navy-900">۱. پایلوت اقتصادی (۴ ساعت سال‌های اول — ۲۵۰ نفر)</td>
+                <td id="b1Cap" class="p-3.5 font-bold ltr text-slate-700">300 kWh</td>
+                <td id="b1Bat" class="p-3.5 font-bold text-navy-800 tabular-nums">۱۰.۸۰ میلیارد تومان</td>
+                <td id="b1Today" class="p-3.5 font-extrabold text-navy-900 tabular-nums">۲۳.۱ میلیارد تومان <span class="text-slate-500 font-semibold ltr">~$80k</span></td>
+                <td id="b1_2028" class="p-3.5 font-extrabold text-emerald-700 bg-emerald-50/40 tabular-nums">۱۶.۲ میلیارد تومان</td>
+              </tr>
+
+              <tr class="bg-emerald-50/80">
+                <td id="b2Title" class="p-3.5 font-extrabold text-emerald-950">
+                  ۲. پایلوت توصیه‌شده (فست‌شارژ 0.5C — ۲۵۰ نفر، کامپیوتر رومیزی)
+                  <span class="inline-block mr-1.5 text-[11px] px-2 py-0.5 rounded-full bg-emerald-600 text-white">پیشنهاد اجرایی</span>
+                </td>
+                <td id="b2Cap" class="p-3.5 font-extrabold ltr text-emerald-900">200 kW / 430 kWh</td>
+                <td id="b2Bat" class="p-3.5 font-extrabold text-emerald-900 tabular-nums">۱۵.۴۸ میلیارد تومان</td>
+                <td id="b2Today" class="p-3.5 font-extrabold text-navy-900 tabular-nums">۳۱.۴ میلیارد تومان <span class="text-slate-600 font-semibold ltr">~$108k</span></td>
+                <td id="b2_2028" class="p-3.5 font-extrabold text-emerald-700 bg-emerald-100/60 tabular-nums text-base">۲۲.۰ میلیارد تومان</td>
+              </tr>
+
+              <tr class="bg-blue-50/40 hover:bg-blue-50/70">
+                <td id="b3FastTitle" class="p-3.5 font-bold text-navy-900">۳. پایلوت فست‌شارژ فوق‌سریع 1C (۱ ساعت دیزل — ۲۵۰ نفر)</td>
+                <td id="b3FastCap" class="p-3.5 font-bold ltr text-navy-800">400 kW / 430 kWh</td>
+                <td id="b3FastBat" class="p-3.5 font-bold text-navy-800 tabular-nums">۱۵.۴۸ میلیارد تومان</td>
+                <td id="b3FastToday" class="p-3.5 font-extrabold text-navy-900 tabular-nums">۳۷.۰ میلیارد تومان <span class="text-slate-500 font-semibold ltr">~$128k</span></td>
+                <td id="b3Fast_2028" class="p-3.5 font-extrabold text-emerald-700 bg-emerald-50/40 tabular-nums">۲۵.۹ میلیارد تومان</td>
+              </tr>
+
+              <tr class="hover:bg-slate-50">
+                <td id="b3Title" class="p-3.5 font-bold text-navy-900">۴. مقایسه با لپ‌تاپ / تین‌کلاینت (۲۵۰ نفر — ۴ ساعته ۱۰ ساله)</td>
+                <td id="b3Cap" class="p-3.5 font-bold ltr text-slate-700">160 kW / 335 kWh</td>
+                <td id="b3Bat" class="p-3.5 font-bold text-navy-800 tabular-nums">۱۲.۰۶ میلیارد تومان</td>
+                <td id="b3Today" class="p-3.5 font-extrabold text-navy-900 tabular-nums">۲۵.۴ میلیارد تومان <span class="text-slate-500 font-semibold ltr">~$87k</span></td>
+                <td id="b3_2028" class="p-3.5 font-extrabold text-emerald-700 bg-emerald-50/40 tabular-nums">۱۷.۸ میلیارد تومان</td>
+              </tr>
+
+              <tr class="bg-amber-50/50">
+                <td class="p-3.5 font-extrabold text-amber-950">۵. مقیاس کلان سازمانی (۱۰۰۰ کاوا)</td>
+                <td class="p-3.5 font-extrabold ltr text-amber-900">2,000 kWh (2 MWh)</td>
+                <td id="b4Bat" class="p-3.5 font-extrabold text-amber-900 tabular-nums">۷۲.۰۰ میلیارد تومان</td>
+                <td id="b4Today" class="p-3.5 font-extrabold text-red-700 tabular-nums">۱۰۸.۳ میلیارد تومان <span class="text-amber-900 font-semibold ltr">~$373k</span></td>
+                <td id="b4_2028" class="p-3.5 font-extrabold text-emerald-800 bg-emerald-50/60 tabular-nums">۷۵.۸ میلیارد تومان</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- باکس مقایسه مهندسی سه نرخ شارژ (0.25C در برابر 0.5C در برابر 1C) -->
+      <div class="card-safe bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div>
+          <h2 class="text-base font-extrabold text-navy-900">۴. مقایسه مهندسی سه نرخ شارژ (0.25C در برابر 0.5C و 1C)</h2>
+          <p class="text-xs text-slate-500 mt-0.5">تأثیر سرعت فست‌شارژ بر ساعات کارکرد دیزل، سایز دیزل سایت (ارتفاع ۱۲۰۰ متر)، عمر ۱۰ ساله و هزینه کلید در دست</p>
+        </div>
+        <div class="overflow-x-auto rounded-xl border border-slate-200">
+          <table class="w-full text-right border-collapse text-xs sm:text-sm min-w-[740px]">
+            <thead>
+              <tr class="bg-slate-800 text-white">
+                <th class="p-3 font-bold">نرخ شارژ (C-Rate)</th>
+                <th class="p-3 font-bold">زمان کارکرد دیزل</th>
+                <th class="p-3 font-bold">توان مبدل (PCS)</th>
+                <th class="p-3 font-bold">دیزل مورد نیاز (ارتفاع ۱۲۰۰متر)</th>
+                <th class="p-3 font-bold">اثر بر عمر ۱۰ ساله (SoH)</th>
+                <th class="p-3 font-bold">هزینه اضافی کلید در دست</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200">
+              <tr class="hover:bg-slate-50">
+                <td class="p-3 font-bold text-slate-800">شارژ عادی (0.25C)</td>
+                <td class="p-3 font-bold text-slate-700">۴ ساعت پیوسته (۱۱ تا ۱۵)</td>
+                <td id="cr025Pcs" class="p-3 ltr font-semibold">110 kW</td>
+                <td id="cr025Diesel" class="p-3">۲۲۵ تا ۲۵۰ کاوا</td>
+                <td class="p-3 text-emerald-700 font-semibold">عالی (حداقل تنش)</td>
+                <td class="p-3 font-semibold">پایه</td>
+              </tr>
+              <tr class="bg-emerald-50/70">
+                <td class="p-3 font-extrabold text-emerald-950">فست‌شارژ استاندارد (0.5C) — توصیه‌شده</td>
+                <td class="p-3 font-extrabold text-emerald-800">فقط ۲ ساعت (نوبت‌های ۱۰ و ۱۴)</td>
+                <td id="cr05Pcs" class="p-3 ltr font-extrabold text-emerald-900">215 kW</td>
+                <td id="cr05Diesel" class="p-3 font-bold text-navy-900">۳۷۵ تا ۴۰۰ کاوا</td>
+                <td class="p-3 text-emerald-800 font-bold">بدون افت (حفظ ۷۰٪ در ۱۰ سال)</td>
+                <td class="p-3 font-extrabold text-emerald-800">بدون هزینه اضافی (استاندارد کابینت)</td>
+              </tr>
+              <tr class="hover:bg-slate-50">
+                <td class="p-3 font-bold text-red-900">فست‌شارژ فوق‌سریع (1C)</td>
+                <td class="p-3 font-extrabold text-red-700">فقط ۱.۳ ساعت (۲ نوبت ۴۰ دقیقه‌ای)</td>
+                <td id="cr1cPcs" class="p-3 ltr font-bold text-red-900">400 kW (ارتقایافته)</td>
+                <td id="cr1cDiesel" class="p-3 font-bold text-amber-900">۶۵۰ تا ۷۰۰ کاوا</td>
+                <td class="p-3 text-amber-800 font-semibold">مناسب (با توقف روی ۹۲٪ CC-CV)</td>
+                <td class="p-3 font-bold text-red-700">حدود +۱۸٪ روی کلید در دست</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- سربرگ ۵: مزایای طرح و مقایسه معماری‌ها                               -->
+    <!-- =================================================================== -->
+    <section id="tab5" class="tab-panel hidden space-y-6">
+
+      <!-- ۱۲ کارت مزیت در گرید ۳ ستونه -->
+      <div class="card-safe bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div>
+          <h2 class="text-base font-extrabold text-navy-900">۱۲ مزیت کلیدی زون‌بندی انرژی و سامانه BESS لیتیومی (LFP در نرخ 0.25C)</h2>
+          <p class="text-xs text-slate-500 mt-0.5">هم‌افزایی مدیریت مصرف سازمان با ویژگی‌های فنی و اقتصادی باتری‌های لیتیوم آهن فسفات</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          <div class="p-4 rounded-xl bg-emerald-50/50 border border-emerald-200"><div class="text-xs font-extrabold text-emerald-950">۱. سوئیچ زیر ۲۰ میلی‌ثانیه (STS)</div><p class="text-xs text-slate-600 mt-1">حفظ بی‌وقفه <span id="t5EmpCount">۲۵۰</span> کامپیوتر بدون ریست شدن یا از دست رفتن اطلاعات.</p></div>
+          <div class="p-4 rounded-xl bg-emerald-50/50 border border-emerald-200"><div class="text-xs font-extrabold text-emerald-950">۲. حذف یا کوچک‌سازی UPSهای پراکنده</div><p class="text-xs text-slate-600 mt-1">جایگزینی باتری‌های اسید-سرب پرهزینه با یک سامانه مرکزی هوشمند.</p></div>
+          <div class="p-4 rounded-xl bg-emerald-50/50 border border-emerald-200"><div class="text-xs font-extrabold text-emerald-950">۳. کاهش شدید بودجه با زون‌بندی</div><p class="text-xs text-slate-600 mt-1">جدا کردن چیلر و بخش‌های غیرضروری از مدار باتری و تمرکز روی بار حیاتی.</p></div>
+          <div class="p-4 rounded-xl bg-blue-50/50 border border-blue-200"><div class="text-xs font-extrabold text-navy-900">۴. آمادگی برای طرح «کارت انرژی»</div><p class="text-xs text-slate-600 mt-1">ذخیره انرژی در ساعات ارزان و مصرف در ساعات پرهزینه با نرخ متغیر.</p></div>
+          <div class="p-4 rounded-xl bg-blue-50/50 border border-blue-200"><div class="text-xs font-extrabold text-navy-900">۵. تخلیه آرام ۴ ساعته (نرخ 0.25C)</div><p class="text-xs text-slate-600 mt-1">حداقل تنش حرارتی سلول‌ها و افزایش طول عمر چرخه‌ای به بالای ۸٬۰۰۰ چرخه.</p></div>
+          <div class="p-4 rounded-xl bg-blue-50/50 border border-blue-200"><div class="text-xs font-extrabold text-navy-900">۶. حفظ تضمینی ۷۰٪ توان در ۱۰ سال</div><p class="text-xs text-slate-600 mt-1">استفاده از سلول‌های گرید A با پایداری بلندمدت و هزینه نگهداری ناچیز.</p></div>
+          <div class="p-4 rounded-xl bg-amber-50/50 border border-amber-200"><div class="text-xs font-extrabold text-amber-950">۷. ایمنی حرارتی بالای LFP</div><p class="text-xs text-slate-600 mt-1">مقاومت بالا در برابر فرار حرارتی و انطباق با استاندارد NFPA 855.</p></div>
+          <div class="p-4 rounded-xl bg-amber-50/50 border border-amber-200"><div class="text-xs font-extrabold text-amber-950">۸. نبود افت توان در ارتفاع ۱۲۰۰ متر</div><p class="text-xs text-slate-600 mt-1">برخلاف دیزل ژنراتور (۱۰ تا ۱۵٪ افت توان)، باتری در ارتفاع افت ندارد.</p></div>
+          <div class="p-4 rounded-xl bg-amber-50/50 border border-amber-200"><div class="text-xs font-extrabold text-amber-950">۹. سکوت کامل و بدون دود</div><p class="text-xs text-slate-600 mt-1">ایده‌آل برای محیط اداری بانک مرکزی و بخش‌ها و فضاهای حساس جدید.</p></div>
+          <div class="p-4 rounded-xl bg-indigo-50/50 border border-indigo-200"><div class="text-xs font-extrabold text-indigo-950">۱۰. راندمان تبدیل بالا (۸۸–۹۲٪)</div><p class="text-xs text-slate-600 mt-1">در مقایسه با راندمان الکتریکی ۳۵ تا ۴۲ درصدی دیزل ژنراتور.</p></div>
+          <div class="p-4 rounded-xl bg-indigo-50/50 border border-indigo-200"><div class="text-xs font-extrabold text-indigo-950">۱۱. یکپارچگی با خورشیدی و دیزل</div><p class="text-xs text-slate-600 mt-1">امکان شارژ از شبکه، پنل خورشیدی سقفی و دیزل در نقطه کار بهینه.</p></div>
+          <div class="p-4 rounded-xl bg-indigo-50/50 border border-indigo-200"><div class="text-xs font-extrabold text-indigo-950">۱۲. ماژولار و توسعه‌پذیر</div><p class="text-xs text-slate-600 mt-1">افزودن کابینت جدید برای بارهای آتی (خودروهای برقی و سرورهای هوش مصنوعی).</p></div>
+        </div>
+      </div>
+
+      <!-- جدول مقایسه مدیریتی ۳ معماری -->
+      <div class="card-safe bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <h2 class="text-base font-extrabold text-navy-900">جدول مقایسه راهبردی سه معماری تأمین برق</h2>
+        <div class="overflow-x-auto rounded-xl border border-slate-200">
+          <table class="w-full text-right border-collapse text-xs sm:text-sm min-w-[760px]">
+            <thead>
+              <tr class="bg-navy-900 text-white">
+                <th class="p-3.5 font-bold">معیار مقایسه</th>
+                <th class="p-3.5 font-bold">دیزل ژنراتور به‌تنهایی</th>
+                <th class="p-3.5 font-bold bg-emerald-800">BESS لیتیومی به‌تنهایی</th>
+                <th class="p-3.5 font-bold bg-navy-800">معماری هیبریدی (BESS + دیزل)</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200">
+              <tr class="hover:bg-slate-50">
+                <td class="p-3.5 font-bold text-navy-900">هزینه سرمایه‌گذاری (CAPEX)</td>
+                <td class="p-3.5 text-emerald-700 font-semibold">پایین‌تر در مقیاس ۱۰۰۰ کاوا</td>
+                <td class="p-3.5 font-semibold text-navy-900 bg-emerald-50/30">بهینه در مقیاس خانگی و پایلوت زون</td>
+                <td class="p-3.5 font-semibold text-navy-900 bg-blue-50/30">متوازن (دیزل کوچک‌تر + BESS)</td>
+              </tr>
+              <tr class="hover:bg-slate-50">
+                <td class="p-3.5 font-bold text-navy-900">هزینه بهره‌برداری (OPEX)</td>
+                <td class="p-3.5 text-red-700 font-semibold">بالا (سوخت، روغن، سرویس مداوم)</td>
+                <td class="p-3.5 font-bold text-emerald-700 bg-emerald-50/30">بسیار پایین (بدون سوخت)</td>
+                <td class="p-3.5 font-bold text-navy-800 bg-blue-50/30">پایین (کارکرد محدود دیزل در بار بهینه)</td>
+              </tr>
+              <tr class="hover:bg-slate-50">
+                <td class="p-3.5 font-bold text-navy-900">زمان پاسخ‌دهی هنگام قطع برق</td>
+                <td class="p-3.5 text-red-700 font-semibold">۱۰ تا ۱۵ ثانیه (نیازمند UPS)</td>
+                <td class="p-3.5 font-bold text-emerald-700 bg-emerald-50/30">&lt; ۲۰ میلی‌ثانیه (بدون قطعی)</td>
+                <td class="p-3.5 font-bold text-navy-800 bg-blue-50/30">&lt; ۲۰ میلی‌ثانیه (پوشش آنی با BESS)</td>
+              </tr>
+              <tr class="hover:bg-slate-50">
+                <td class="p-3.5 font-bold text-navy-900">راندمان تبدیل انرژی</td>
+                <td class="p-3.5 text-slate-600">۳۵٪ تا ۴۲٪</td>
+                <td class="p-3.5 font-bold text-emerald-700 bg-emerald-50/30">۸۸٪ تا ۹۲٪ (AC-to-AC)</td>
+                <td class="p-3.5 font-bold text-navy-800 bg-blue-50/30">بهینه (حذف کارکرد کم‌بار دیزل)</td>
+              </tr>
+              <tr class="hover:bg-slate-50">
+                <td class="p-3.5 font-bold text-navy-900">عملکرد در ارتفاع ۱۲۰۰متر و ۱۰- تا ۴۰+ درجه</td>
+                <td class="p-3.5 text-amber-800 font-semibold">۱۰ تا ۱۵٪ افت توان + نیاز به گرمکن</td>
+                <td class="p-3.5 font-semibold text-emerald-800 bg-emerald-50/30">بدون افت ارتفاع؛ HVAC مایع (~۲ تا ۴٪)</td>
+                <td class="p-3.5 font-semibold text-navy-800 bg-blue-50/30">پایداری حداکثری در هر اقلیم</td>
+              </tr>
+              <tr class="hover:bg-slate-50">
+                <td class="p-3.5 font-bold text-navy-900">آلودگی صوتی و محیط‌زیستی</td>
+                <td class="p-3.5 text-red-700">بالا (صدا، دود و لرزش)</td>
+                <td class="p-3.5 font-bold text-emerald-700 bg-emerald-50/30">نزدیک به صفر (سکوت کامل)</td>
+                <td class="p-3.5 font-semibold text-navy-800 bg-blue-50/30">بسیار کم (دیزل شب‌ها کاملاً خاموش)</td>
+              </tr>
+              <tr class="hover:bg-slate-50">
+                <td class="p-3.5 font-bold text-navy-900">آمادگی برای طرح «کارت انرژی»</td>
+                <td class="p-3.5 text-red-700 font-semibold">ندارد</td>
+                <td class="p-3.5 font-bold text-emerald-700 bg-emerald-50/30">عالی (ذخیره و آربیتراژ ساعتی)</td>
+                <td class="p-3.5 font-bold text-navy-800 bg-blue-50/30">عالی + تاب‌آوری نامحدود در بحران</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- باکس نکات فنی دفاع در جلسه (۴ کارت دقیق) -->
+      <div class="card-safe bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div>
+          <h2 class="text-base font-extrabold text-navy-900">۴ نکته فنی کلیدی برای دفاع مهندسی در جلسه</h2>
+          <p class="text-xs text-slate-500 mt-0.5">پاسخ به پرسش‌های تخصصی درباره فست‌شارژ، حفاظت دیزل و طول عمر باتری</p>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="p-4 rounded-xl bg-emerald-50/60 border border-emerald-200 space-y-1.5">
+            <h3 class="text-xs sm:text-sm font-extrabold text-emerald-950">۱. قانون C-Rate و منحنی CC-CV در فست‌شارژ</h3>
+            <p class="text-xs text-slate-700 leading-relaxed">
+              در باتری‌های LFP، از ۱۰٪ تا ۹۰٪ شارژ با حداکثر سرعت (فاز جریان ثابت CC) انجام می‌شود و از ۹۰٪ تا ۱۰۰٪ جریان به‌تدریج کم می‌شود (فاز ولتاژ ثابت CV). بنابراین توقف فست‌شارژ دیزل روی <strong>۹۲٪ تا ۹۵٪</strong> هم زمان کارکرد دیزل را نصف می‌کند و هم عمر ۱۰ ساله باتری را حفظ می‌نماید.
+            </p>
+          </div>
+          <div class="p-4 rounded-xl bg-amber-50/60 border border-amber-200 space-y-1.5">
+            <h3 class="text-xs sm:text-sm font-extrabold text-amber-950">۲. جلوگیری از Wet Stacking در دیزل ژنراتور</h3>
+            <p class="text-xs text-slate-700 leading-relaxed">
+              کارکرد طولانی دیزل در بار کم باعث احتراق ناقص، دوده و استهلاک موتور (Wet Stacking) می‌شود. با فست‌شارژ 0.5C، دیزل دقیقاً در نقطه کار بهینه (<strong>۷۵٪ تا ۸۵٪ بار</strong>) طی ۲ ساعت باتری را پر کرده و خاموش می‌شود.
+            </p>
+          </div>
+          <div class="p-4 rounded-xl bg-blue-50/60 border border-blue-200 space-y-1.5">
+            <h3 class="text-xs sm:text-sm font-extrabold text-navy-900">۳. قابلیت Soft-Start / Ramp Rate اینورتر</h3>
+            <p class="text-xs text-slate-700 leading-relaxed">
+              هنگام اتصال دیزل برای فست‌شارژ، اینورتر PCS جریان را به‌صورت پله‌ای و ناگهانی روی موتور نمی‌اندازد، بلکه ظرف چند ثانیه با شیب نرم بالا می‌برد تا دیزل دچار افت فرکانس و تریپ نشود.
+            </p>
+          </div>
+          <div class="p-4 rounded-xl bg-indigo-50/60 border border-indigo-200 space-y-1.5">
+            <h3 class="text-xs sm:text-sm font-extrabold text-indigo-950">۴. تفاوت SoC (درصد شارژ زنده) و SoH (سلامت ۱۰ ساله)</h3>
+            <p class="text-xs text-slate-700 leading-relaxed">
+              <strong>SoC</strong> وضعیت شارژ همین لحظه باتری است (بین ۱۰٪ تا ۱۰۰٪)، اما <strong>SoH</strong> ظرفیت باقی‌مانده باتری پس از سال‌هاست (تضمین ۷۰٪ در سال دهم). سایزینگ مهندسی تضمین می‌کند در سال دهم نیز ۴ ساعت کامل زون تأمین شود.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="bg-white border-t border-slate-200 py-4 mt-6">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+      <span>سامانه ذخیره‌سازی انرژی باتری (BESS) — تحلیل راهبردی بانک مرکزی و شبیه‌ساز زون صرفه‌جویی</span>
+      <span>نرخ پایه باتری گرید A: <span class="dyn-bat-rate">۳۶</span> میلیون تومان/kWh (حفظ ۷۰٪ توان در ۱۰ سال)</span>
+    </div>
+  </footer>
+
+  <!-- ==================== اسکریپت کامل، یکپارچه و بدون خطا ==================== -->
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      'use strict';
+
+      // ضریب محاسبه برآورد سال ۲۰۲۸
+      const MULT_2028 = 0.70;
+
+      // وضعیت مرکزی اپلیکیشن
+      const state = {
+        tab: 'tab1',
+        usdRate: 290000,
+        batRateM: 36,
+        triggers: { energyCard: false, newLoads: false, outages: false, fuel: false },
+        mode: 'peak',            // 'peak' | 'chargeSolar' | 'dieselHybrid'
+        employees: 250,          // 100 .. 500
+        workstation: 'pc',       // 'pc' | 'laptop'
+        temp: 20,                // -10 .. +40 °C (پیش‌فرض +20)
+        selectedDetail: 'battery',
+        scenario: 'peak4h',      // 'peak4h' | 'solar8h' | 'crisis24h'
+        fastChargeRate: '0.5C',  // '0.5C' | '1C' | '0.25C'
+        hour24: 12,
+        playing24: false,
+        timer24: null
+      };
+
+      // ==================== توابع کمکی فرمت‌بندی اعداد ====================
+      const FA_DIGITS = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
+
+      function toFa(val) {
+        return String(val).replace(/\d/g, d => FA_DIGITS[Number(d)]);
+      }
+
+      function fmtIntFa(n) {
+        return toFa(Math.round(n).toLocaleString('en-US').replace(/,/g, '٬'));
+      }
+
+      function fmtDecFa(n, dec = 1) {
+        return toFa(Number(n).toFixed(dec));
+      }
+
+      function fmtBillion(n, dec = 1) {
+        return `${fmtDecFa(n, dec)} میلیارد تومان`;
+      }
+
+      function fmtMillion(n) {
+        return `${fmtIntFa(Math.round(n))} میلیون تومان`;
+      }
+
+      function fmtUsdK(usd) {
+        return `~$${Math.round(usd / 1000)}k`;
+      }
+
+      function setText(id, text) {
+        const el = document.getElementById(id);
+        if (el) el.textContent = text;
+      }
+
+      function setHtml(id, html) {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = html;
+      }
+
+      // ==================== هسته محاسبات مهندسی و مالی ====================
+      function snapDesignCapacity(eolKwh) {
+        if (eolKwh >= 400 && eolKwh <= 435) {
+          return { kwh: 430, cabLabel: '۲ کابینت استاندارد ۲۱۵ kWh (= ۴۳۰ kWh)', shortCab: '۲ کابینت ۲۱۵ kWh' };
+        }
+        if (eolKwh >= 820 && eolKwh <= 865) {
+          return { kwh: 860, cabLabel: '۴ کابینت استاندارد ۲۱۵ kWh (= ۸۶۰ kWh)', shortCab: '۴ کابینت ۲۱۵ kWh' };
+        }
+        if (eolKwh >= 195 && eolKwh <= 220) {
+          return { kwh: 215, cabLabel: '۱ کابینت استاندارد ۲۱۵ kWh', shortCab: '۱ کابینت ۲۱۵ kWh' };
+        }
+        const rounded = Math.ceil(eolKwh / 5) * 5;
+        const estCabs = Math.max(1, Math.ceil(rounded / 215));
+        return {
+          kwh: rounded,
+          cabLabel: `پک ماژولار ${toFa(rounded)} kWh (~${toFa(estCabs)} کابینت C&I)`,
+          shortCab: `پک ماژولار ${toFa(rounded)} kWh`
+        };
+      }
+
+      function calcLoadFor(emp, ws) {
+        const wsWatts = ws === 'pc' ? 160 : 100;
+        const pcKw = Math.round((emp * wsWatts * 0.85) / 1000);
+        const lightKw = Math.round((emp * 9 * 8) / 1000);
+        const netKw = Math.max(3, Math.round(emp * 0.032));
+        const totalKw = pcKw + lightKw + netKw;
+        const usableKwh = totalKw * 4;
+        const bolKwh = Math.round(usableKwh / (0.90 * 0.93 * 0.96));
+        const eolKwh = Math.round(bolKwh / 0.70);
+        const snapped = snapDesignCapacity(eolKwh);
+        const designKwh = snapped.kwh;
+
+        // توان مبدل‌ها بر اساس C-Rate
+        const pcs025Kw = Math.max(50, Math.round((designKwh * 0.25) / 5) * 5);
+        const pcs05Kw = Math.max(80, Math.round((designKwh * 0.5) / 5) * 5);
+        const pcs1cKw = Math.max(150, Math.round((designKwh * 0.93) / 10) * 10);
+        const fast1cChgKw = Math.round((designKwh * 0.885) / 10) * 10;
+
+        // پنل خورشیدی متناسب با مساحت بام زون
+        const pvPeakKw = Math.max(15, Math.round((emp / 250) * 40));
+
+        return {
+          emp,
+          ws,
+          wsName: ws === 'pc' ? 'کامپیوتر رومیزی' : 'لپ‌تاپ / تین‌کلاینت',
+          pcKw,
+          lightKw,
+          netKw,
+          totalKw,
+          usableKwh,
+          bolKwh,
+          eolKwh,
+          designKwh,
+          cabLabel: snapped.cabLabel,
+          shortCab: snapped.shortCab,
+          pcs025Kw,
+          pcs05Kw,
+          pcs1cKw,
+          fast1cChgKw,
+          pvPeakKw
+        };
+      }
+
+      function computeAllMetrics() {
+        const cur = calcLoadFor(state.employees, state.workstation);
+        const altWs = state.workstation === 'pc' ? 'laptop' : 'pc';
+        const alt = calcLoadFor(state.employees, altWs);
+        const laptopRef = calcLoadFor(state.employees, 'laptop');
+
+        // محاسبه افت توان دیزل ژنراتور در ارتفاع ۱۲۰۰ متر و دمای محیط
+        const altDerate = 6.0;
+        const tempDerate = state.temp > 20 ? (state.temp - 20) * 0.415 : 0;
+        const dieselDeratePct = Math.round((altDerate + tempDerate) * 10) / 10;
+        const derateFactor = 1 - dieselDeratePct / 100;
+
+        // محاسبه بار کمکی HVAC برای باتری LFP
+        let hvacPct = 2.0;
+        if (state.temp < 0) {
+          hvacPct = 3.5 + (Math.abs(state.temp) / 10) * 2.5; // تا 6% در -10 درجه
+        } else if (state.temp > 28) {
+          hvacPct = 2.2 + ((state.temp - 28) / 12) * 2.8; // تا 5% در +40 درجه
+        }
+        hvacPct = Math.round(hvacPct * 10) / 10;
+        const hvacKw = Math.max(1, Math.round((cur.pcs05Kw * 0.5) * (hvacPct / 100)));
+
+        // تابع محاسبه دیزل پرایم مورد نیاز در ارتفاع ۱۲۰۰ متر (با PF=0.8 و حاشیه 1.1)
+        const calcDieselKva = (kwReq) => {
+          const raw = (kwReq / (0.8 * derateFactor)) * 1.05;
+          const low = Math.ceil(raw / 25) * 25;
+          const high = low + 25;
+          return { low, high, text: `${toFa(low)} تا ${toFa(high)} کاوا` };
+        };
+
+        const d025 = calcDieselKva(cur.totalKw + cur.pcs025Kw);
+        const d05 = calcDieselKva(cur.totalKw + cur.pcs05Kw);
+        const d1c = calcDieselKva(cur.totalKw + cur.fast1cChgKw);
+
+        // تابع محاسبه قیمت کلید در دست پایلوت (میلیارد تومان و دلار)
+        const calcPilotCost = (kwh) => {
+          const batB = (kwh * state.batRateM) / 1000;
+          const bosUsd = 14000 + kwh * 95;
+          const bosB = (bosUsd * state.usdRate) / 1e9;
+          const todayB = batB + bosB;
+          const todayUsd = (todayB * 1e9) / state.usdRate;
+          const y2028B = todayB * MULT_2028;
+          return { batB, todayB, todayUsd, y2028B };
+        };
+
+        const ecoCost = calcPilotCost(cur.bolKwh);
+        const recCost = calcPilotCost(cur.designKwh);
+        const fast1cCost = {
+          batB: recCost.batB,
+          todayB: recCost.todayB * 1.18,
+          todayUsd: recCost.todayUsd * 1.18,
+          y2028B: recCost.todayB * 1.18 * MULT_2028
+        };
+        const laptopCost = calcPilotCost(laptopRef.designKwh);
+
+        // مقیاس کلان ۱۰۰۰ کاوا / ۲ مگاوات‌ساعت
+        const macroBatB = (2000 * state.batRateM) / 1000;
+        const macroBosB = (125000 * state.usdRate) / 1e9;
+        const macroTodayB = macroBatB + macroBosB;
+        const macroTodayUsd = (macroTodayB * 1e9) / state.usdRate;
+        const macro2028B = macroTodayB * MULT_2028;
+
+        // دیزل ۱۲۵۰ کاوا سایلنت (قیمت ثابت دلاری)
+        const dieselCnB = (170000 * state.usdRate) / 1e9;
+        const dieselWestB = (390000 * state.usdRate) / 1e9;
+
+        // مقیاس خانگی ۴ ساعته (در نرخ پایه ۳۶ میلیون -> دقیقاً ۳۹۰ میلیون؛ در ۴۰ میلیون -> ۴۲۰ میلیون)
+        const homeTodayM = Math.round(120 + 7.5 * state.batRateM);
+        const home2028M = Math.round(homeTodayM * MULT_2028);
+
+        return {
+          cur,
+          alt,
+          laptopRef,
+          dieselDeratePct,
+          hvacPct,
+          hvacKw,
+          d025,
+          d05,
+          d1c,
+          ecoCost,
+          recCost,
+          fast1cCost,
+          laptopCost,
+          macroBatB,
+          macroTodayB,
+          macroTodayUsd,
+          macro2028B,
+          dieselCnB,
+          dieselWestB,
+          homeTodayM,
+          home2028M
+        };
+      }
+
+      // ==================== به‌روزرسانی سربرگ ۱ (راهبردی) ====================
+      function updateTab1(M) {
+        // نرخ باتری در تمام بخش‌ها
+        document.querySelectorAll('.dyn-bat-rate').forEach(el => {
+          el.textContent = toFa(state.batRateM);
+        });
+
+        // مقیاس خانگی
+        setText('t1HomeToday', fmtMillion(M.homeTodayM));
+        setText('t1Home2028', fmtMillion(M.home2028M));
+        setText('t1HomeCardPrices', `امروز ${fmtIntFa(M.homeTodayM)} م.ت | برآورد ۲۰۲۸: ${fmtIntFa(M.home2028M)} م.ت`);
+
+        // مقیاس پایلوت زون (پویا بر اساس کارمندان و نوع ایستگاه)
+        setText('t1PilotTitle', `مقیاس پایلوت زون — ${toFa(M.cur.emp)} کارمند / ${toFa(M.cur.pcs05Kw)} kW / ${toFa(M.cur.designKwh)} kWh`);
+        setText('t1PilotBat', fmtBillion(M.recCost.batB, 1));
+        setText('t1PilotToday', `~${fmtBillion(M.recCost.todayB, 1)}`);
+        setText('t1Pilot2028', `~${fmtBillion(M.recCost.y2028B, 1)}`);
+        setText(
+          't1PilotDesc',
+          `${M.cur.shortCab} برای ${toFa(M.cur.emp)} دستگاه ${M.cur.wsName} (بار ${toFa(M.cur.totalKw)} kW) با فست‌شارژ 0.5C (کاهش کارکرد دیزل به ۲ ساعت) و سوئیچ زیر ۲۰ میلی‌ثانیه.`
+        );
+
+        // مقیاس کلان
+        setText('t1MacroBat', fmtBillion(M.macroBatB, 1));
+        setText('t1MacroToday', `~${fmtBillion(M.macroTodayB, 1)}`);
+        setText('t1Macro2028', `~${fmtBillion(M.macro2028B, 1)}`);
+
+        setText('t1DualDieselCn', fmtBillion(M.dieselCnB, 1));
+        setText('t1DualBessNow', fmtBillion(M.macroTodayB, 1));
+
+        // نمودار مقایسه CAPEX مقیاس ۱۰۰۰ کاوا
+        const maxBar = Math.max(M.dieselCnB, M.macro2028B, M.macroTodayB, M.dieselWestB, 1);
+        setText('chDieselCnVal', fmtBillion(M.dieselCnB, 1));
+        setText('chBess2028Val', `~${fmtBillion(M.macro2028B, 1)}`);
+        setText('chBessNowVal', `~${fmtBillion(M.macroTodayB, 1)}`);
+        setText('chDieselWestVal', fmtBillion(M.dieselWestB, 1));
+
+        document.getElementById('chDieselCnBar').style.width = `${Math.round((M.dieselCnB / maxBar) * 100)}%`;
+        document.getElementById('chBess2028Bar').style.width = `${Math.round((M.macro2028B / maxBar) * 100)}%`;
+        document.getElementById('chBessNowBar').style.width = `${Math.round((M.macroTodayB / maxBar) * 100)}%`;
+        document.getElementById('chDieselWestBar').style.width = `${Math.round((M.dieselWestB / maxBar) * 100)}%`;
+      }
+
+      // ==================== ماتریس نقاط عطف تصمیم‌گیری ====================
+      function updateTriggersUI() {
+        let activeCount = 0;
+        document.querySelectorAll('.tip-toggle').forEach(btn => {
+          const key = btn.dataset.trigger;
+          const on = !!state.triggers[key];
+          if (on) activeCount++;
+
+          const track = btn.querySelector('.toggle-track');
+          const thumb = btn.querySelector('.toggle-thumb');
+          if (on) {
+            btn.classList.remove('border-slate-200', 'bg-slate-50');
+            btn.classList.add('border-emerald-600', 'bg-emerald-50/70');
+            track.classList.remove('bg-slate-300');
+            track.classList.add('bg-emerald-600');
+            thumb.style.transform = 'translateX(20px)';
+          } else {
+            btn.classList.remove('border-emerald-600', 'bg-emerald-50/70');
+            btn.classList.add('border-slate-200', 'bg-slate-50');
+            track.classList.remove('bg-emerald-600');
+            track.classList.add('bg-slate-300');
+            thumb.style.transform = 'translateX(0px)';
+          }
+        });
+
+        const score = activeCount * 25;
+        const empFa = toFa(state.employees);
+        const box = document.getElementById('tipResultBox');
+        const bar = document.getElementById('tipGaugeBar');
+        const badge = document.getElementById('tipStatusBadge');
+
+        setText('tipScoreText', `${score}%`);
+        if (bar) bar.style.width = `${score}%`;
+
+        if (box) {
+          box.classList.remove('bg-slate-50', 'border-slate-200', 'bg-amber-50/70', 'border-amber-400', 'bg-emerald-50/70', 'border-emerald-600');
+        }
+        if (bar) {
+          bar.classList.remove('bg-slate-500', 'bg-amber-500', 'bg-emerald-600');
+        }
+        if (badge) {
+          badge.classList.remove('bg-slate-200', 'text-slate-800', 'bg-amber-200', 'text-amber-950', 'bg-emerald-600', 'text-white');
+        }
+
+        if (activeCount === 0) {
+          if (box) box.classList.add('bg-slate-50', 'border-slate-200');
+          if (bar) bar.classList.add('bg-slate-500');
+          if (badge) badge.classList.add('bg-slate-200', 'text-slate-800');
+          setText('tipStatusBadge', `وضعیت فعلی: اجرای پایلوت ${empFa} نفره و انتظار برای افق ۲۰۲۸ در مقیاس ۱۰۰۰ کاوا`);
+          setText('tipExplainText', `در شرایط امروز، بهترین تصمیم اجرای پایلوت زون ${empFa} نفره برای کسب دانش فنی و رصد بازار برای توسعه مقیاس کلان در سال ۲۰۲۸ است.`);
+        } else if (activeCount <= 2) {
+          if (box) box.classList.add('bg-amber-50/70', 'border-amber-400');
+          if (bar) bar.classList.add('bg-amber-500');
+          if (badge) badge.classList.add('bg-amber-200', 'text-amber-950');
+          setText('tipStatusBadge', activeCount === 1 ? 'نقطه عطف اولیه: تسریع پایلوت و آماده‌سازی زیرساخت' : 'نقطه عطف میانی: آغاز فاز اول خرید BESS مقیاس سازمانی');
+          setText('tipExplainText', 'فعال شدن این محرک‌ها دوره بازگشت سرمایه را به‌شدت کوتاه می‌کند؛ توصیه می‌شود زیرساخت اتصال و فاز اول BESS سریع‌تر در دستور کار قرار گیرد.');
+        } else {
+          if (box) box.classList.add('bg-emerald-50/70', 'border-emerald-600');
+          if (bar) bar.classList.add('bg-emerald-600');
+          if (badge) badge.classList.add('bg-emerald-600', 'text-white');
+          setText('tipStatusBadge', 'نقطه عطف قطعی: خرید فوری BESS حتی با قیمت امروز کاملاً به‌صرفه است!');
+          setText('tipExplainText', 'با هم‌زمانی این عوامل (کارت انرژی، بارهای جدید مثل EV و AI، قطعی برق یا محدودیت سوخت)، تأخیر در خرید باعث تحمیل هزینه و ریسک عملیاتی بیشتر خواهد شد.');
+        }
+      }
+
+      // ==================== سربرگ ۲: بازرس فنی اجزای دیاگرام ====================
+      function updateDetailBox(M) {
+        const c = M.cur;
+        document.querySelectorAll('.diag-card').forEach(card => {
+          card.classList.toggle('active-card', card.dataset.detail === state.selectedDetail);
+        });
+
+        const details = {
+          grid: {
+            meta: 'AC 400V / 50Hz | Off-Peak Charge',
+            title: 'شبکه برق اصلی سازمان',
+            desc: 'در حالت عادی برق زون را تأمین می‌کند و در ساعات کم‌باری شبانه (۰۱ تا ۰۷) با توان ملایم و بدون ایجاد جهش دیماند، باتری‌ها را شارژ می‌نماید.'
+          },
+          solar: {
+            meta: `PV Roof ${c.pvPeakKw} kWp | MPPT`,
+            title: `نیروگاه خورشیدی سقفی (${toFa(c.pvPeakKw)} کیلووات پیک)`,
+            desc: `نصب پنل خورشیدی متناسب با بام زون (${toFa(c.pvPeakKw)} kWp) در ترکیب با BESS امکان استقلال کامل ۸ ساعت شیفت اداری را بدون برداشت از شبکه برق شهر فراهم می‌کند.`
+          },
+          diesel: {
+            meta: `1200m Derating: ${M.dieselDeratePct}% | Soft-Start`,
+            title: `دیزل ژنراتور پشتیبان (نیاز فست‌شارژ 0.5C: ${M.d05.text})`,
+            desc: `در ارتفاع ۱۲۰۰ متر و دمای فعلی (${state.temp > 0 ? '+' : ''}${state.temp}°C)، افت توان محیطی دیزل ${toFa(M.dieselDeratePct)}٪ است. در سناریوی بحران، دیزل فقط در روز در نقطه بهینه ۷۵ تا ۸۵٪ بار روشن شده و شب‌ها کاملاً خاموش می‌ماند.`
+          },
+          pcs: {
+            meta: `${c.pcs05Kw} kW (0.5C) | Grid-Forming < 20ms`,
+            title: `کلید انتقال استاتیک (STS) و مبدل دوطرفه PCS (${toFa(c.pcs05Kw)} کیلووات)`,
+            desc: `تبدیل دوطرفه AC ⇄ DC با راندمان بالای ۹۶٪ و قابلیت Grid-Forming زیر ۲۰ میلی‌ثانیه تا در لحظه قطع شبکه هیچ‌یک از ${toFa(c.emp)} ایستگاه کاری ریست نشوند؛ همچنین با Soft-Start از شوک ناگهانی به دیزل جلوگیری می‌کند.`
+          },
+          battery: {
+            meta: `${c.designKwh} kWh | LFP Grade A | SoH 10y ≥ 70%`,
+            title: `${c.cabLabel} — لیتیوم آهن فسفات گرید A`,
+            desc: `تأمین ۴ ساعت کامل بار ${toFa(c.totalKw)} کیلوواتی زون (${toFa(c.usableKwh)} kWh مفید) حتی در سال دهم بهره‌برداری با تضمین حفظ ۷۰٪ ظرفیت، خنک‌کاری مایع و ایمنی حرارتی مطابق NFPA 855.`
+          },
+          ems: {
+            meta: `HVAC Aux: ~${M.hvacPct}% (~${M.hvacKw} kW) | BMS + EMS`,
+            title: 'سامانه مدیریت هوشمند انرژی و باتری (EMS / BMS)',
+            desc: `پایش لحظه‌ای ولتاژ، جریان و دمای تک‌تک سلول‌ها، کنترل بار کمکی سیستم گرمایش/سرمایش مایع در دمای ${state.temp > 0 ? '+' : ''}${state.temp}°C (حدود ${toFa(M.hvacPct)}٪) و مدیریت منحنی شارژ CC-CV.`
+          },
+          zone: {
+            meta: `${c.emp} Staff | ${c.totalKw} kW Active Load`,
+            title: `زون فعال صرفه‌جویی (${toFa(c.emp)} کارمند — ${c.wsName})`,
+            desc: `شامل ${toFa(c.pcKw)} کیلووات بار ایستگاه‌های کاری، ${toFa(c.lightKw)} کیلووات روشنایی LED استاندارد و ${toFa(c.netKw)} کیلووات تجهیزات شبکه و ایمنی (جمعاً ${toFa(c.totalKw)} کیلووات).`
+          },
+          off: {
+            meta: 'Load Shedding | Zero Waste',
+            title: 'بخش‌های غیرحیاتی ساختمان (مصرف قطع)',
+            desc: 'با انتقال کارمندان واحدهای کلیدی به زون صرفه‌جویی و قطع کامل روشنایی، سرمایش و برق سایر طبقات، هزینه سرمایه‌گذاری BESS به کسری از کل ساختمان کاهش می‌یابد.'
+          },
+          chiller: {
+            meta: 'Isolated from BESS Bus',
+            title: 'بار سرمایش و گرمایش / چیلر (جدا از مدار باتری)',
+            desc: 'تفکیک بار سنگین چیلرها و هواسازها از مدار باتری باعث می‌شود ظرفیت BESS صرفاً برای بار حیاتی روشنایی و IT طراحی شود و بودجه پروژه اقتصادی باقی بماند.'
+          }
+        };
+
+        const info = details[state.selectedDetail] || details.battery;
+        setText('detailMeta', info.meta);
+        setText('detailTitle', info.title);
+        setText('detailDesc', info.desc);
+      }
+
+      // ==================== سربرگ ۲: رسم خطوط متحرک جریان توان (SVG) ====================
+      function drawDiagramLines() {
+        const wrapper = document.getElementById('diagramWrapper');
+        const svg = document.getElementById('diagramSvgOverlay');
+        if (!wrapper || !svg) return;
+
+        const wRect = wrapper.getBoundingClientRect();
+        if (wRect.width < 100 || wRect.height < 100 || window.getComputedStyle(svg).display === 'none') {
+          return;
+        }
+
+        svg.setAttribute('viewBox', `0 0 ${wRect.width} ${wRect.height}`);
+        svg.innerHTML = '';
+
+        const getRect = (id) => {
+          const el = document.getElementById(id);
+          if (!el) return null;
+          const r = el.getBoundingClientRect();
+          return {
+            left: r.left - wRect.left,
+            right: r.right - wRect.left,
+            top: r.top - wRect.top,
+            bottom: r.bottom - wRect.top,
+            cx: (r.left + r.right) / 2 - wRect.left,
+            cy: (r.top + r.bottom) / 2 - wRect.top
+          };
+        };
+
+        const rGrid = getRect('nodeGrid');
+        const rSolar = getRect('nodeSolar');
+        const rDiesel = getRect('nodeDiesel');
+        const rPcs = getRect('nodePcs');
+        const rBat = getRect('nodeBattery');
+        const rEms = getRect('nodeEms');
+        const rZone = getRect('nodeZone');
+        if (!rGrid || !rSolar || !rDiesel || !rPcs || !rBat || !rEms || !rZone) return;
+
+        const addPath = (d, color, active, dashedControl = false) => {
+          const ns = 'http://www.w3.org/2000/svg';
+          const bg = document.createElementNS(ns, 'path');
+          bg.setAttribute('d', d);
+          bg.setAttribute('fill', 'none');
+          bg.setAttribute('stroke', active ? color : '#cbd5e1');
+          bg.setAttribute('stroke-width', dashedControl ? '2' : (active ? '4' : '2.5'));
+          bg.setAttribute('opacity', active ? '0.25' : '0.55');
+          svg.appendChild(bg);
+
+          if (active || dashedControl) {
+            const p = document.createElementNS(ns, 'path');
+            p.setAttribute('d', d);
+            p.setAttribute('class', 'flow-path flow-anim-fwd');
+            p.setAttribute('stroke', color);
+            p.setAttribute('stroke-width', dashedControl ? '2' : '3.5');
+            if (dashedControl) p.setAttribute('stroke-dasharray', '5 5');
+            svg.appendChild(p);
+          }
+        };
+
+        const curveV = (x1, y1, x2, y2) => {
+          const midY = (y1 + y2) / 2;
+          return `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${x1.toFixed(1)} ${midY.toFixed(1)}, ${x2.toFixed(1)} ${midY.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+        };
+
+        const isGridActive = state.mode === 'peak' || state.mode === 'chargeSolar';
+        const isSolarActive = state.mode === 'chargeSolar';
+        const isDieselActive = state.mode === 'dieselHybrid';
+        const isCharging = state.mode === 'chargeSolar' || state.mode === 'dieselHybrid';
+
+        // ۱. منابع (ردیف بالا) به PCS (ردیف میانی)
+        addPath(curveV(rGrid.cx, rGrid.bottom, rPcs.cx, rPcs.top), '#2563eb', isGridActive);
+        addPath(curveV(rSolar.cx, rSolar.bottom, rPcs.cx - 14, rPcs.top), '#059669', isSolarActive);
+        addPath(curveV(rDiesel.cx, rDiesel.bottom, rPcs.cx - 28, rPcs.top), '#d97706', isDieselActive);
+
+        // ۲. PCS <-> باتری (جهت متناسب با شارژ یا دشارژ)
+        const pcsToBatX1 = rPcs.cx > rBat.cx ? rPcs.left : rPcs.right;
+        const pcsToBatX2 = rPcs.cx > rBat.cx ? rBat.right : rBat.left;
+        const batPath = isCharging
+          ? `M ${pcsToBatX1.toFixed(1)} ${rPcs.cy.toFixed(1)} L ${pcsToBatX2.toFixed(1)} ${rBat.cy.toFixed(1)}`
+          : `M ${pcsToBatX2.toFixed(1)} ${rBat.cy.toFixed(1)} L ${pcsToBatX1.toFixed(1)} ${rPcs.cy.toFixed(1)}`;
+        addPath(batPath, isCharging ? (isDieselActive ? '#d97706' : '#059669') : '#059669', true);
+
+        // ۳. EMS <-> باتری (خط کنترلی)
+        const batToEmsX1 = rBat.cx > rEms.cx ? rBat.left : rBat.right;
+        const batToEmsX2 = rBat.cx > rEms.cx ? rEms.right : rEms.left;
+        addPath(`M ${batToEmsX2.toFixed(1)} ${rEms.cy.toFixed(1)} L ${batToEmsX1.toFixed(1)} ${rBat.cy.toFixed(1)}`, '#6366f1', false, true);
+
+        // ۴. PCS به زون فعال (تأمین پیوسته بار)
+        addPath(curveV(rPcs.cx, rPcs.bottom, rZone.cx, rZone.top), '#059669', true);
+      }
+
+      // ==================== سربرگ ۲: به‌روزرسانی کامل شبیه‌ساز زون ====================
+      function updateTab2(M) {
+        const c = M.cur;
+
+        setText('t2HeaderTitle', `تنظیمات شبیه‌ساز زون صرفه‌جویی (${toFa(c.emp)} کارمند)`);
+        setText('modeDieselSub', `شارژ ${toFa(c.pcs05Kw)} kW در ۲ ساعت + Soft-Start`);
+
+        // استایل ۳ دکمه حالت عملیاتی
+        document.querySelectorAll('.mode-btn').forEach(btn => {
+          const active = btn.dataset.mode === state.mode;
+          btn.classList.remove('border-amber-500', 'bg-amber-50/70', 'border-blue-500', 'bg-blue-50/70', 'border-red-500', 'bg-red-50/70', 'border-slate-200', 'bg-white');
+          if (!active) {
+            btn.classList.add('border-slate-200', 'bg-white');
+          } else if (state.mode === 'peak') {
+            btn.classList.add('border-amber-500', 'bg-amber-50/70');
+          } else if (state.mode === 'chargeSolar') {
+            btn.classList.add('border-blue-500', 'bg-blue-50/70');
+          } else {
+            btn.classList.add('border-red-500', 'bg-red-50/70');
+          }
+        });
+
+        // اسلایدرها و نوع ایستگاه کاری
+        setText('lblEmp', `${toFa(c.emp)} نفر`);
+        setText('lblTemp', `${state.temp > 0 ? '+' : ''}${state.temp}°C`);
+
+        const btnPc = document.getElementById('btnPc');
+        const btnLaptop = document.getElementById('btnLaptop');
+        if (btnPc && btnLaptop) {
+          const isPc = state.workstation === 'pc';
+          btnPc.className = isPc
+            ? 'ws-btn py-2 px-2 rounded-xl text-xs font-extrabold bg-navy-900 text-white shadow-sm transition cursor-pointer'
+            : 'ws-btn py-2 px-2 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-300 hover:bg-slate-100 transition cursor-pointer';
+          btnLaptop.className = !isPc
+            ? 'ws-btn py-2 px-2 rounded-xl text-xs font-extrabold bg-navy-900 text-white shadow-sm transition cursor-pointer'
+            : 'ws-btn py-2 px-2 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-300 hover:bg-slate-100 transition cursor-pointer';
+        }
+
+        // محاسبه توان‌های لحظه‌ای بر اساس حالت انتخاب‌شده
+        let gridKw = 0, solarKw = 0, dieselKw = 0, liveSoc = 64;
+        let pcsText = '', pillText = '', pillClass = '';
+
+        if (state.mode === 'peak') {
+          gridKw = Math.round(c.totalKw * 0.35);
+          const bessDisKw = c.totalKw - gridKw;
+          liveSoc = 64;
+          pcsText = `پیک‌سایی فعال: ${toFa(bessDisKw)} kW (DC → AC)`;
+          pillText = `پیک‌سایی ترکیبی: شبکه تنها ${toFa(gridKw)} kW و باتری ${toFa(bessDisKw)} kW از بار ${toFa(c.totalKw)} kW زون را تأمین می‌کند تا دیماند پیک کاهش یابد.`;
+          pillClass = 'px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-50 text-amber-900 border border-amber-200';
+        } else if (state.mode === 'chargeSolar') {
+          solarKw = Math.round(c.pvPeakKw * 0.85);
+          const chgKw = Math.round(c.pcs025Kw * 0.65);
+          gridKw = Math.max(0, c.totalKw + chgKw - solarKw);
+          liveSoc = 78;
+          pcsText = `شارژ ملایم باتری: +${toFa(chgKw)} kW (AC → DC)`;
+          pillText = `شارژ شبانه / خورشیدی: ترکیب پنل سقفی (${toFa(solarKw)} kW) و برق شبکه (${toFa(gridKw)} kW) هم زون را تغذیه و هم باتری را با نرخ آرام شارژ می‌کند.`;
+          pillClass = 'px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-blue-50 text-navy-900 border border-blue-200';
+        } else {
+          const chgKw = c.pcs05Kw;
+          dieselKw = c.totalKw + chgKw;
+          liveSoc = 56;
+          pcsText = `فست‌شارژ 0.5C با دیزل: +${toFa(chgKw)} kW (Soft-Start)`;
+          pillText = `فست‌شارژ سریع با دیزل (بدون خورشیدی): دیزل در بار بهینه ${toFa(dieselKw)} kW هم بار زون (${toFa(c.totalKw)} kW) را می‌دهد و هم باتری را با ${toFa(chgKw)} kW سریع پر کرده و خاموش می‌شود.`;
+          pillClass = 'px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-red-50 text-red-900 border border-red-200';
+        }
+
+        // نوار تله‌متری
+        setText('telZoneKw', `${c.totalKw} kW`);
+        setText('telBatKwh', `${c.designKwh} kWh`);
+        setText('telLiveSoc', `${liveSoc}%`);
+        setText('telHvacKw', `~${M.hvacKw} kW (${M.hvacPct.toFixed(1)}%)`);
+
+        const pill = document.getElementById('modeStatusPill');
+        if (pill) {
+          pill.className = pillClass;
+          pill.textContent = pillText;
+        }
+
+        // کارت‌های دیاگرام
+        const nodeGrid = document.getElementById('nodeGrid');
+        const badgeGrid = document.getElementById('badgeGrid');
+        if (nodeGrid && badgeGrid) {
+          const gridOn = gridKw > 0;
+          nodeGrid.classList.toggle('border-blue-500', gridOn);
+          nodeGrid.classList.toggle('border-slate-200', !gridOn);
+          badgeGrid.textContent = gridOn ? 'متصل' : 'قطع / جدا';
+          badgeGrid.className = gridOn
+            ? 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800'
+            : 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-red-100 text-red-700';
+        }
+        setText('valGridNode', `توان دریافتی: ${toFa(gridKw)} kW`);
+
+        const nodeSolar = document.getElementById('nodeSolar');
+        if (nodeSolar) {
+          nodeSolar.classList.toggle('border-emerald-500', solarKw > 0);
+          nodeSolar.classList.toggle('border-slate-200', solarKw <= 0);
+        }
+        setText('titleSolarNode', `پنل خورشیدی سقفی (PV ${c.pvPeakKw} kWp)`);
+        setText('badgeSolarCap', `${toFa(c.pvPeakKw)} kWp`);
+        setText('valSolarNode', `تولید فعلی: ${toFa(solarKw)} kW`);
+
+        const nodeDiesel = document.getElementById('nodeDiesel');
+        const badgeDiesel = document.getElementById('badgeDiesel');
+        if (nodeDiesel && badgeDiesel) {
+          const dOn = dieselKw > 0;
+          nodeDiesel.classList.toggle('border-amber-500', dOn);
+          nodeDiesel.classList.toggle('border-slate-200', !dOn);
+          badgeDiesel.textContent = dOn ? 'روشن (بهینه)' : 'خاموش';
+          badgeDiesel.className = dOn
+            ? 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500 text-white'
+            : 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600';
+        }
+        setText('descDieselNode', `افت توان ارتفاع ۱۲۰۰ متر: ${fmtDecFa(M.dieselDeratePct, 1)}٪`);
+        setText('valDieselNode', `خروجی فعلی: ${toFa(dieselKw)} kW`);
+
+        setText('valPcsCapBadge', `${c.pcs05Kw} kW (0.5C)`);
+        setText('valPcsNode', pcsText);
+
+        setText('titleBatNode', `${c.shortCab} گرید A (${toFa(c.designKwh)} kWh)`);
+        setText('valCoreCap', `${c.designKwh} kWh`);
+        setText('valCoreSoc', `SoC: ${liveSoc}%`);
+        const barCore = document.getElementById('barCoreSoc');
+        if (barCore) barCore.style.width = `${liveSoc}%`;
+
+        setText('boxCoreHvac', `بار کمکی HVAC: ~${fmtDecFa(M.hvacPct, 1)}٪ (~${toFa(M.hvacKw)} kW)`);
+
+        setText('titleZoneNode', `زون فعال ${toFa(c.emp)} نفره`);
+        setText('valZonePc', `${c.pcKw} kW`);
+        setText('valZoneLight', `${c.lightKw} kW`);
+        setText('valZoneNet', `${c.netKw} kW`);
+        setText('valZoneTotal', `${c.totalKw} kW`);
+
+        updateDetailBox(M);
+        if (state.tab === 'tab2') {
+          requestAnimationFrame(drawDiagramLines);
+        }
+      }
+
+      // ==================== سربرگ ۳: ساخت داده‌های ۲۴ ساعته ====================
+      function build24hData(M) {
+        const hours = [];
+        const c = M.cur;
+        const cap = c.designKwh;
+        const loadOffice = c.totalKw;
+        const loadNight = Math.max(2, Math.round(loadOffice * 0.05));
+        let soc = 92;
+
+        if (state.scenario === 'peak4h') {
+          // سناریو ۱: پیک‌سایی ۴ ساعته روزانه (۱۱ تا ۱۵ از BESS، شارژ آرام شبانه ۰۱ تا ۰۷ از شبکه)
+          const peakDropPct = ((4 * loadOffice) / (0.93 * cap)) * 100;
+          const lowSoc = Math.max(20, Math.round(92 - peakDropPct));
+          soc = lowSoc;
+
+          for (let h = 0; h < 24; h++) {
+            const isOffice = h >= 7 && h < 15;
+            const load = isOffice ? loadOffice : loadNight;
+            let grid = 0, pv = 0, diesel = 0, dieselDur = 0, bessDis = 0, bessChg = 0;
+            let badge = 'شبکه عادی', desc = '';
+
+            if (h >= 1 && h < 7) {
+              const remHrs = 7 - h;
+              const targetRoomKwh = Math.max(0, ((92 - soc) / 100) * cap);
+              bessChg = Math.min(c.pcs025Kw, Math.round((targetRoomKwh / remHrs) / 0.93));
+              grid = load + bessChg;
+              soc = Math.min(92, soc + (bessChg * 0.93 / cap) * 100);
+              badge = 'شارژ شبانه (کم‌باری)';
+              desc = `ساعت ${String(h).padStart(2, '0')}:۰۰ — شارژ ملایم و بی‌صدا از شبکه (${toFa(bessChg)} kW) برای حفظ عمر ۱۰ ساله باتری.`;
+            } else if (h >= 11 && h < 15) {
+              bessDis = load;
+              soc = Math.max(20, soc - (bessDis / (0.93 * cap)) * 100);
+              badge = 'پیک‌سایی ۴ ساعته';
+              desc = `ساعت ${String(h).padStart(2, '0')}:۰۰ — اوج بار شبکه؛ تأمین ۱۰۰٪ بار زون (${toFa(bessDis)} kW) از باتری LFP بدون برداشت از شبکه.`;
+            } else {
+              grid = load;
+              badge = isOffice ? 'تأمین از شبکه' : 'آماده‌باش شبانه';
+              desc = isOffice
+                ? `ساعت ${String(h).padStart(2, '0')}:۰۰ — تأمین بار زون از برق شهر (${toFa(grid)} kW)؛ باتری در شارژ ۹۲٪ آماده ساعات اوج بار.`
+                : `ساعت ${String(h).padStart(2, '0')}:۰۰ — زون تعطیل است؛ تأمین بار ایمنی حداقلی از شبکه (${toFa(grid)} kW) و استراحت باتری.`;
+            }
+            hours.push({ h, load, grid, pv, diesel, dieselDur, bessDis, bessChg, soc: Math.round(soc), badge, desc });
+          }
+        } else if (state.scenario === 'solar8h') {
+          // سناریو ۲: استقلال کامل ۸ ساعته اداری با پنل خورشیدی سقفی + BESS
+          const pvProfile = [
+            0, 0, 0, 0, 0, 0, 0,
+            0.25, 0.50, 0.75, 0.92, 1.00, 1.00, 0.92, 0.75,
+            0.45, 0.20, 0.05, 0, 0, 0, 0, 0, 0
+          ];
+
+          // محاسبه توازن دقیق شروع روز برای بسته شدن تمیز حلقه ۲۴ ساعته
+          let simSoc = 92;
+          for (let h = 7; h < 18; h++) {
+            const isOff = h < 15;
+            const ld = isOff ? loadOffice : loadNight;
+            const pvGen = Math.round(c.pvPeakKw * pvProfile[h]);
+            if (pvGen >= ld) {
+              simSoc = Math.min(92, simSoc + ((pvGen - ld) * 0.93 / cap) * 100);
+            } else {
+              simSoc = Math.max(20, simSoc - ((ld - pvGen) / (0.93 * cap)) * 100);
+            }
+          }
+          soc = Math.round(simSoc);
+
+          for (let h = 0; h < 24; h++) {
+            const isOffice = h >= 7 && h < 15;
+            const load = isOffice ? loadOffice : loadNight;
+            const pvGen = Math.round(c.pvPeakKw * pvProfile[h]);
+            let grid = 0, pv = pvGen, diesel = 0, dieselDur = 0, bessDis = 0, bessChg = 0;
+            let badge = 'استقلال خورشیدی', desc = '';
+
+            if (h >= 1 && h < 7) {
+              const remHrs = 7 - h;
+              const targetRoomKwh = Math.max(0, ((92 - soc) / 100) * cap);
+              bessChg = Math.min(c.pcs025Kw, Math.round((targetRoomKwh / remHrs) / 0.93));
+              grid = load + bessChg;
+              pv = 0;
+              soc = Math.min(92, soc + (bessChg * 0.93 / cap) * 100);
+              badge = 'شارژ تکمیلی شبانه';
+              desc = `ساعت ${String(h).padStart(2, '0')}:۰۰ — شارژ تکمیلی آرام از شبکه (${toFa(bessChg)} kW) برای شروع شیفت اداری با شارژ کامل.`;
+            } else if (isOffice) {
+              if (pv >= load) {
+                bessChg = pv - load;
+                soc = Math.min(92, soc + (bessChg * 0.93 / cap) * 100);
+                badge = 'خورشیدی + شارژ باتری';
+                desc = `ساعت ${String(h).padStart(2, '0')}:۰۰ — تأمین کامل زون از پنل خورشیدی (${toFa(pv)} kW) و ذخیره مازاد در باتری بدون برداشت از شبکه.`;
+              } else {
+                bessDis = load - pv;
+                soc = Math.max(20, soc - (bessDis / (0.93 * cap)) * 100);
+                badge = 'خورشیدی + BESS (بدون شبکه)';
+                desc = `ساعت ${String(h).padStart(2, '0')}:۰۰ — استقلال کامل از شبکه برق شهر؛ تأمین مشترک از خورشیدی (${toFa(pv)} kW) و باتری (${toFa(bessDis)} kW).`;
+              }
+            } else if (pv > 0) {
+              if (pv >= load) {
+                bessChg = pv - load;
+                soc = Math.min(92, soc + (bessChg * 0.93 / cap) * 100);
+              } else {
+                grid = load - pv;
+              }
+              badge = 'شارژ عصرگاهی خورشیدی';
+              desc = `ساعت ${String(h).padStart(2, '0')}:۰۰ — ذخیره انرژی پاک خورشیدی عصرگاهی (${toFa(bessChg)} kW) در باتری.`;
+            } else {
+              grid = load;
+              badge = 'آماده‌باش شبانه';
+              desc = `ساعت ${String(h).padStart(2, '0')}:۰۰ — تأمین بار ایمنی حداقلی از شبکه (${toFa(grid)} kW) در حالت استراحت زون.`;
+            }
+            hours.push({ h, load, grid, pv, diesel, dieselDur, bessDis, bessChg, soc: Math.round(soc), badge, desc });
+          }
+        } else {
+          // سناریو ۳: قطعی کامل ۲۴ ساعته شبکه — صرفاً دیزل ژنراتور + BESS (بدون پنل خورشیدی؛ شب ۱۰۰٪ خاموش)
+          const rate = state.fastChargeRate;
+          // در حالت بحران و خارج از ساعت اداری، روشنایی و کامپیوترهای زون خاموش بوده و تنها بار ایمنی/BMS باقی می‌ماند
+          const loadStandbyCrisis = Math.max(1, Math.round(loadOffice * 0.02));
+          const socCap = rate === '1C' ? 92 : (rate === '0.5C' ? 94 : 95);
+
+          // شروع پیوسته چرخه ۲۴ ساعته در ساعت ۰۰:۰۰
+          soc = rate === '0.25C' ? 93 : (rate === '0.5C' ? 91 : 90);
+
+          for (let h = 0; h < 24; h++) {
+            const isOffice = h >= 7 && h < 15;
+            const load = isOffice ? loadOffice : loadStandbyCrisis;
+            let grid = 0, pv = 0, diesel = 0, dieselDur = 0, bessDis = 0, bessChg = 0;
+            let badge = 'جزیره‌ای', desc = '';
+
+            if (rate === '0.25C' && h >= 11 && h < 15) {
+              // شارژ عادی 0.25C: ۴ ساعت پیوسته دیزل در نیمه‌روز (۱۱ تا ۱۵)
+              const roomKwh = Math.max(0, ((socCap - soc) / 100) * cap);
+              const neededAcChg = Math.round(roomKwh / 0.93);
+              bessChg = Math.min(c.pcs025Kw, neededAcChg);
+              diesel = load + bessChg;
+              dieselDur = 1;
+              soc = Math.min(socCap, soc + (bessChg * 0.93 / cap) * 100);
+              badge = 'شارژ دیزل (0.25C)';
+              desc = `ساعت ${String(h).padStart(2, '0')}:۰۰ — کارکرد دیزل ژنراتور (${toFa(diesel)} kW با Soft-Start) برای تغذیه زون و شارژ باتری (بدون خورشیدی).`;
+            } else if (rate === '0.5C' && (h === 10 || h === 14)) {
+              // فست‌شارژ استاندارد 0.5C: فقط ۲ ساعت در روز (دو نوبت ۱ ساعته در ۱۰ و ۱۴) برای بستن توازن ۲۴ ساعته بدون خورشیدی
+              const roomKwh = Math.max(0, ((socCap - soc) / 100) * cap);
+              const neededAcChg = Math.round(roomKwh / 0.93);
+              bessChg = Math.min(c.pcs05Kw, neededAcChg);
+              diesel = load + bessChg;
+              dieselDur = 1;
+              soc = Math.min(socCap, soc + (bessChg * 0.93 / cap) * 100);
+              badge = 'فست‌شارژ دیزل (0.5C)';
+              desc = `ساعت ${String(h).padStart(2, '0')}:۰۰ — نوبت فست‌شارژ ۱ ساعته دیزل (${toFa(diesel)} kW با Soft-Start)؛ تأمین زون و پر کردن سریع باتری بدون نیاز به خورشیدی.`;
+            } else if (rate === '1C' && (h === 10 || h === 14)) {
+              // فست‌شارژ فوق‌سریع 1C: فقط ۱.۳ ساعت در روز (دو نوبت ۴۰ دقیقه‌ای در ۱۰ و ۱۴)
+              const burstFrac = 2 / 3; // ۴۰ دقیقه کارکرد دیزل + ۲۰ دقیقه باتری
+              const roomKwh = Math.max(0, ((socCap - soc) / 100) * cap);
+              const maxNetDc = burstFrac * c.fast1cChgKw * 0.93 - (1 - burstFrac) * (load / 0.93);
+              bessChg = c.fast1cChgKw;
+              diesel = load + bessChg;
+              dieselDur = burstFrac;
+              soc = Math.min(socCap, soc + (Math.min(roomKwh, Math.max(0, maxNetDc)) / cap) * 100);
+              badge = 'فست‌شارژ دیزل (1C — ۴۰ دقیقه)';
+              desc = `ساعت ${String(h).padStart(2, '0')}:۰۰ — نوبت ۴۰ دقیقه‌ای فست‌شارژ 1C دیزل (${toFa(diesel)} kW)؛ شارژ فوق‌سریع تا سقف ۹۲٪ (منحنی CC-CV) و خاموشی فوری دیزل.`;
+            } else {
+              // تمام ساعات دیگر (شامل ۱۰۰٪ شب): دیزل کاملاً خاموش و تأمین صرفاً از BESS
+              bessDis = load;
+              soc = Math.max(20, soc - (bessDis / (0.93 * cap)) * 100);
+              badge = isOffice ? 'جزیره‌ای (صرفاً BESS)' : 'سکوت کامل شبانه';
+              desc = isOffice
+                ? `ساعت ${String(h).padStart(2, '0')}:۰۰ — قطعی شبکه؛ تأمین ۱۰۰٪ و بی‌وقفه زون صرفاً از باتری LFP (${toFa(bessDis)} kW) بدون دیزل و بدون خورشیدی.`
+                : `ساعت ${String(h).padStart(2, '0')}:۰۰ — دیزل ۱۰۰٪ خاموش (سکوت کامل شبانه)؛ تأمین بار ایمنی حداقلی صرفاً از باتری.`;
+            }
+            hours.push({ h, load, grid, pv, diesel, dieselDur, bessDis, bessChg, soc: Math.round(soc), badge, desc });
+          }
+        }
+
+        return hours;
+      }
+
+      function render24hChart(M) {
+        const data = build24hData(M);
+        const c = M.cur;
+
+        // دکمه‌های ۳ سناریو
+        document.querySelectorAll('.scen-btn').forEach(btn => {
+          const active = btn.dataset.scen === state.scenario;
+          btn.classList.remove('border-emerald-600', 'bg-emerald-50/60', 'border-amber-500', 'bg-amber-50/60', 'border-red-600', 'bg-red-50/60', 'border-slate-200', 'bg-white');
+          if (!active) {
+            btn.classList.add('border-slate-200', 'bg-white');
+          } else if (state.scenario === 'peak4h') {
+            btn.classList.add('border-emerald-600', 'bg-emerald-50/60');
+          } else if (state.scenario === 'solar8h') {
+            btn.classList.add('border-amber-500', 'bg-amber-50/60');
+          } else {
+            btn.classList.add('border-red-600', 'bg-red-50/60');
+          }
+        });
+
+        // نمایش یا مخفی‌سازی انتخابگر فست‌شارژ
+        const fcPanel = document.getElementById('fastChargePanel');
+        fcPanel.classList.toggle('hidden', state.scenario !== 'crisis24h');
+
+        // متن‌های زنده زیر دکمه‌های فست‌شارژ
+        setText('fc05Sub', `شارژ ${toFa(c.pcs05Kw)} kW + بار زون ${toFa(c.totalKw)} kW = ${toFa(c.pcs05Kw + c.totalKw)} kW (دیزل ${M.d05.text})`);
+        setText('fc1cSub', `شارژ ${toFa(c.fast1cChgKw)} kW + بار زون ${toFa(c.totalKw)} kW = ${toFa(c.fast1cChgKw + c.totalKw)} kW (دیزل ${M.d1c.text})`);
+        setText('fc025Sub', `شارژ ${toFa(c.pcs025Kw)} kW + بار زون ${toFa(c.totalKw)} kW = ${toFa(c.pcs025Kw + c.totalKw)} kW (دیزل ${M.d025.text})`);
+
+        const badgeMap = {
+          '0.5C': 'فقط ۲ ساعت دیزل (۱۰ و ۱۴)',
+          '1C': 'فقط ۱.۳ ساعت دیزل (۲×۴۰ دقیقه)',
+          '0.25C': '۴ ساعت دیزل (۱۱ تا ۱۵)'
+        };
+        setText('scen3Badge', badgeMap[state.fastChargeRate]);
+
+        document.querySelectorAll('.crate-btn').forEach(btn => {
+          const active = btn.dataset.crate === state.fastChargeRate;
+          btn.classList.remove('border-emerald-600', 'border-red-600', 'border-slate-700', 'border-slate-200', 'bg-white', 'bg-white/80', 'shadow-sm');
+          if (!active) {
+            btn.classList.add('border-slate-200', 'bg-white/80');
+          } else if (state.fastChargeRate === '0.5C') {
+            btn.classList.add('border-emerald-600', 'bg-white', 'shadow-sm');
+          } else if (state.fastChargeRate === '1C') {
+            btn.classList.add('border-red-600', 'bg-white', 'shadow-sm');
+          } else {
+            btn.classList.add('border-slate-700', 'bg-white', 'shadow-sm');
+          }
+        });
+
+        // مقیاس خودکار محور عمودی توان (kW)
+        const maxPowerRaw = Math.max(...data.map(d => d.grid + d.pv + d.diesel + d.bessDis), 120);
+        const yMax = Math.ceil((maxPowerRaw * 1.15) / 40) * 40;
+        setText('yAxisTop', `${yMax} kW`);
+        setText('yAxisMid', `${Math.round(yMax / 2)} kW`);
+
+        const gBars = document.getElementById('gBars24');
+        const gHours = document.getElementById('gHours24');
+        const pathSoc = document.getElementById('pathSoc24');
+        gBars.innerHTML = '';
+        gHours.innerHTML = '';
+
+        const xStart = 72;
+        const stepX = (888 - 72) / 23;
+        const barW = 20;
+        const yZero = 230;
+        const yTop = 30;
+        const chartH = yZero - yTop;
+
+        let socPathD = '';
+
+        data.forEach((d, idx) => {
+          const cx = xStart + idx * stepX;
+          let currentY = yZero;
+
+          const pushRect = (val, fill) => {
+            if (val <= 0) return;
+            const hPx = (val / yMax) * chartH;
+            currentY -= hPx;
+            const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+            rect.setAttribute('x', (cx - barW / 2).toFixed(1));
+            rect.setAttribute('y', currentY.toFixed(1));
+            rect.setAttribute('width', barW);
+            rect.setAttribute('height', Math.max(1, hPx).toFixed(1));
+            rect.setAttribute('rx', '3');
+            rect.setAttribute('fill', fill);
+            rect.setAttribute('opacity', idx === state.hour24 ? '1' : '0.82');
+            gBars.appendChild(rect);
+          };
+
+          pushRect(d.grid, '#3b82f6');
+          pushRect(d.pv, '#f59e0b');
+          pushRect(d.diesel, '#dc2626');
+          pushRect(d.bessDis, '#059669');
+
+          // نقطه منحنی SoC
+          const socY = yZero - (d.soc / 100) * chartH;
+          socPathD += (idx === 0 ? `M ${cx.toFixed(1)} ${socY.toFixed(1)}` : ` L ${cx.toFixed(1)} ${socY.toFixed(1)}`);
+
+          // برچسب ساعت روی محور افقی
+          if (idx % 2 === 0 || idx === 23) {
+            const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+            txt.setAttribute('x', cx.toFixed(1));
+            txt.setAttribute('y', '252');
+            txt.setAttribute('text-anchor', 'middle');
+            txt.setAttribute('font-size', '11');
+            txt.setAttribute('font-weight', idx === state.hour24 ? '800' : '600');
+            txt.setAttribute('fill', idx === state.hour24 ? '#059669' : '#64748b');
+            txt.textContent = `${String(idx).padStart(2, '0')}:00`;
+            gHours.appendChild(txt);
+          }
+        });
+
+        pathSoc.setAttribute('d', socPathD);
+
+        // موقعیت نشانگر ساعت انتخاب‌شده
+        const sel = data[state.hour24] || data[0];
+        const selX = xStart + sel.h * stepX;
+        const selSocY = yZero - (sel.soc / 100) * chartH;
+
+        document.getElementById('cursorLine24').setAttribute('x1', selX.toFixed(1));
+        document.getElementById('cursorLine24').setAttribute('x2', selX.toFixed(1));
+        document.getElementById('cursorDot24').setAttribute('cx', selX.toFixed(1));
+        document.getElementById('cursorDot24').setAttribute('cy', selSocY.toFixed(1));
+
+        // به‌روزرسانی نوار تله‌متری ساعت
+        setText('lblHour24', `${String(sel.h).padStart(2, '0')}:00`);
+        document.getElementById('slHour24').value = sel.h;
+        setText('telBadge24', sel.badge);
+        setText('telDesc24', sel.desc);
+        setText('telLoad24', `بار زون: ${sel.load} kW`);
+
+        const srcParts = [];
+        if (sel.grid > 0) srcParts.push(`شبکه ${sel.grid} kW`);
+        if (sel.pv > 0) srcParts.push(`PV ${sel.pv} kW`);
+        if (sel.diesel > 0) srcParts.push(`دیزل ${sel.diesel} kW`);
+        setText('telSource24', `منبع: ${srcParts.length ? srcParts.join(' + ') : '0 kW'}`);
+
+        const bessStr = sel.bessChg > 0 ? `+${sel.bessChg} kW (شارژ)` : (sel.bessDis > 0 ? `-${sel.bessDis} kW (تخلیه)` : '0 kW');
+        setText('telBess24', `BESS: ${bessStr}`);
+        setText('telSoc24', `SoC: ${sel.soc}%`);
+
+        // ۴ کارت خلاصه عملکرد سناریو
+        const dieselHoursTotal = data.reduce((acc, d) => acc + (d.dieselDur !== undefined ? d.dieselDur : (d.diesel > 0 ? 1 : 0)), 0);
+        const dieselEnergyKwh = data.reduce((acc, d) => acc + d.diesel * (d.dieselDur !== undefined ? d.dieselDur : (d.diesel > 0 ? 1 : 0)), 0);
+        const estFuelLiters = Math.round(dieselEnergyKwh * 0.27);
+
+        if (dieselHoursTotal <= 0) {
+          setText('kpi24DieselHrs', '۰ ساعت (کاملاً خاموش)');
+          setText('kpi24DieselSize', 'نیاز ندارد');
+          setText('kpi24Fuel', '۰ لیتر');
+          setText('kpi24Quiet', '۲۴ ساعت سکوت کامل');
+        } else {
+          const sizeObj = state.fastChargeRate === '0.5C' ? M.d05 : (state.fastChargeRate === '1C' ? M.d1c : M.d025);
+          const hrsText = state.fastChargeRate === '1C'
+            ? 'فقط ۱.۳ ساعت (۲ نوبت ۴۰ دقیقه‌ای)'
+            : (state.fastChargeRate === '0.5C' ? 'فقط ۲ ساعت (نوبت‌های ۱۰ و ۱۴)' : '۴ ساعت پیوسته (۱۱ تا ۱۵)');
+          const quietHrs = Math.round((24 - dieselHoursTotal) * 10) / 10;
+          setText('kpi24DieselHrs', hrsText);
+          setText('kpi24DieselSize', sizeObj.text);
+          setText('kpi24Fuel', `~${toFa(estFuelLiters)} لیتر در روز`);
+          setText('kpi24Quiet', `${fmtDecFa(quietHrs, quietHrs % 1 === 0 ? 0 : 1)} ساعت (۱۰۰٪ شب خاموش)`);
+        }
+      }
+
+      // ==================== سربرگ ۴ و ۵: سایزینگ، بودجه و مزایا ====================
+      function updateTab4And5(M) {
+        const c = M.cur;
+        const lr = M.laptopRef;
+
+        // قیف سایزینگ
+        setText('t4FunnelSub', `مبنای فعلی: ${toFa(c.emp)} کارمند • ${c.wsName} + روشنایی و شبکه`);
+        setText('fStep0Val', `${c.totalKw} kW`);
+        setText('fStep1Val', `${c.usableKwh} kWh`);
+        setText('fStep1Eq', `${c.totalKw} kW × 4 h = ${c.usableKwh} kWh`);
+        setText('fStep2Val', `${c.bolKwh} kWh`);
+        setText('fStep3Val', `${c.eolKwh} ➔ ${c.designKwh} kWh`);
+        setText('fStep3Eq', `${c.shortCab} (PCS ${c.pcs05Kw} kW • فست‌شارژ 0.5C)`);
+
+        // کارت‌های دلیل انتخاب کابینت
+        setText('t4CabTitle', `۲. چرا دقیقاً ${c.cabLabel}؟`);
+        setText('t4CabCard1Desc', `نیاز سال دهم ${toFa(c.eolKwh)} kWh است و سامانه طراحی‌شده با ظرفیت ${toFa(c.designKwh)} kWh بدون تحمیل هزینه اضافه این نیاز را پوشش می‌دهد.`);
+
+        // نمایش نرخ ارز
+        setText('t4UsdDisp', fmtIntFa(state.usdRate));
+
+        // جدول بودجه ۵ ردیفه
+        setText('b1Title', `۱. پایلوت اقتصادی (۴ ساعت سال‌های اول — ${toFa(c.emp)} نفر)`);
+        setText('b1Cap', `${c.bolKwh} kWh`);
+        setText('b1Bat', fmtBillion(M.ecoCost.batB, 2));
+        setHtml('b1Today', `${fmtBillion(M.ecoCost.todayB, 1)} <span class="text-slate-500 font-semibold ltr">${fmtUsdK(M.ecoCost.todayUsd)}</span>`);
+        setText('b1_2028', fmtBillion(M.ecoCost.y2028B, 1));
+
+        setHtml(
+          'b2Title',
+          `۲. پایلوت توصیه‌شده (فست‌شارژ 0.5C — ${toFa(c.emp)} نفر، ${c.wsName}) <span class="inline-block mr-1.5 text-[11px] px-2 py-0.5 rounded-full bg-emerald-600 text-white">پیشنهاد اجرایی</span>`
+        );
+        setText('b2Cap', `${c.pcs05Kw} kW / ${c.designKwh} kWh`);
+        setText('b2Bat', fmtBillion(M.recCost.batB, 2));
+        setHtml('b2Today', `${fmtBillion(M.recCost.todayB, 1)} <span class="text-slate-600 font-semibold ltr">${fmtUsdK(M.recCost.todayUsd)}</span>`);
+        setText('b2_2028', fmtBillion(M.recCost.y2028B, 1));
+
+        setText('b3FastTitle', `۳. پایلوت فست‌شارژ فوق‌سریع 1C (۱.۳ ساعت دیزل — ${toFa(c.emp)} نفر)`);
+        setText('b3FastCap', `${c.pcs1cKw} kW / ${c.designKwh} kWh`);
+        setText('b3FastBat', fmtBillion(M.fast1cCost.batB, 2));
+        setHtml('b3FastToday', `${fmtBillion(M.fast1cCost.todayB, 1)} <span class="text-slate-500 font-semibold ltr">${fmtUsdK(M.fast1cCost.todayUsd)}</span>`);
+        setText('b3Fast_2028', fmtBillion(M.fast1cCost.y2028B, 1));
+
+        setText('b3Title', `۴. مقایسه با لپ‌تاپ / تین‌کلاینت (${toFa(lr.emp)} نفر — ۴ ساعته ۱۰ ساله)`);
+        setText('b3Cap', `${lr.pcs05Kw} kW / ${lr.designKwh} kWh`);
+        setText('b3Bat', fmtBillion(M.laptopCost.batB, 2));
+        setHtml('b3Today', `${fmtBillion(M.laptopCost.todayB, 1)} <span class="text-slate-500 font-semibold ltr">${fmtUsdK(M.laptopCost.todayUsd)}</span>`);
+        setText('b3_2028', fmtBillion(M.laptopCost.y2028B, 1));
+
+        setText('b4Bat', fmtBillion(M.macroBatB, 2));
+        setHtml('b4Today', `${fmtBillion(M.macroTodayB, 1)} <span class="text-amber-900 font-semibold ltr">${fmtUsdK(M.macroTodayUsd)}</span>`);
+        setText('b4_2028', fmtBillion(M.macro2028B, 1));
+
+        // جدول مقایسه سه نرخ شارژ
+        setText('cr025Pcs', `${c.pcs025Kw} kW`);
+        setText('cr025Diesel', M.d025.text);
+        setText('cr05Pcs', `${c.pcs05Kw} kW`);
+        setText('cr05Diesel', M.d05.text);
+        setText('cr1cPcs', `${c.pcs1cKw} kW (ارتقایافته)`);
+        setText('cr1cDiesel', M.d1c.text);
+
+        // سربرگ ۵
+        setText('t5EmpCount', toFa(c.emp));
+      }
+
+      // ==================== تابع همگام‌سازی سراسری ====================
+      function syncAllTabs() {
+        const M = computeAllMetrics();
+        updateTab1(M);
+        updateTriggersUI();
+        updateTab2(M);
+        render24hChart(M);
+        updateTab4And5(M);
+      }
+
+      // ==================== ناوبری بین ۵ سربرگ ====================
+      function switchTab(tabId) {
+        state.tab = tabId;
+
+        document.querySelectorAll('.tab-panel').forEach(panel => {
+          panel.classList.toggle('hidden', panel.id !== tabId);
+        });
+
+        document.querySelectorAll('.nav-tab').forEach(btn => {
+          const active = btn.dataset.tab === tabId;
+          btn.classList.remove('bg-navy-900', 'text-white', 'shadow-sm', 'text-slate-600', 'hover:text-navy-900', 'hover:bg-white');
+          if (active) {
+            btn.classList.add('bg-navy-900', 'text-white', 'shadow-sm');
+          } else {
+            btn.classList.add('text-slate-600', 'hover:text-navy-900', 'hover:bg-white');
+          }
+        });
+
+        // بازترسیم خطوط SVG پس از نمایان شدن سربرگ دوم
+        if (tabId === 'tab2') {
+          requestAnimationFrame(() => {
+            requestAnimationFrame(drawDiagramLines);
+          });
+        }
+      }
+
+      // ==================== کنترل پخش خودکار ۲۴ ساعته ====================
+      function stopPlay24() {
+        state.playing24 = false;
+        if (state.timer24) {
+          clearInterval(state.timer24);
+          state.timer24 = null;
+        }
+        setText('play24Icon', '▶');
+        setText('play24Text', 'پخش خودکار');
+      }
+
+      function togglePlay24() {
+        if (state.playing24) {
+          stopPlay24();
+          return;
+        }
+        state.playing24 = true;
+        setText('play24Icon', '⏸');
+        setText('play24Text', 'توقف پخش');
+        state.timer24 = setInterval(() => {
+          state.hour24 = (state.hour24 + 1) % 24;
+          render24hChart(computeAllMetrics());
+        }, 700);
+      }
+
+      // ==================== اتصال تمام رویدادها ====================
+      // ۱. ناوبری سربرگ‌ها
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      const btnGoToPilot = document.getElementById('btnGoToPilot');
+      if (btnGoToPilot) {
+        btnGoToPilot.addEventListener('click', () => {
+          switchTab('tab2');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      }
+
+      // ۲. ورودی‌های زنده هدر
+      document.getElementById('globalBatRate').addEventListener('input', e => {
+        const v = Number(e.target.value);
+        if (Number.isFinite(v) && v >= 5 && v <= 500) {
+          state.batRateM = v;
+          syncAllTabs();
+        }
+      });
+
+      document.getElementById('globalUsdRate').addEventListener('input', e => {
+        const v = Number(e.target.value);
+        if (Number.isFinite(v) && v >= 10000 && v <= 5000000) {
+          state.usdRate = v;
+          syncAllTabs();
+        }
+      });
+
+      // ۳. کلیدهای ماتریس نقاط عطف در سربرگ ۱
+      document.querySelectorAll('.tip-toggle').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const key = btn.dataset.trigger;
+          state.triggers[key] = !state.triggers[key];
+          updateTriggersUI();
+        });
+      });
+
+      // ۴. کنترل‌های سربرگ ۲ (۳ حالت عملیاتی، کارمندان، ایستگاه کاری، دما، کلیک روی کارت‌ها)
+      document.querySelectorAll('.mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.mode = btn.dataset.mode;
+          updateTab2(computeAllMetrics());
+        });
+      });
+
+      document.getElementById('slEmp').addEventListener('input', e => {
+        state.employees = Number(e.target.value);
+        syncAllTabs();
+      });
+
+      document.getElementById('btnPc').addEventListener('click', () => {
+        state.workstation = 'pc';
+        syncAllTabs();
+      });
+
+      document.getElementById('btnLaptop').addEventListener('click', () => {
+        state.workstation = 'laptop';
+        syncAllTabs();
+      });
+
+      document.getElementById('slTemp').addEventListener('input', e => {
+        state.temp = Number(e.target.value);
+        syncAllTabs();
+      });
+
+      document.querySelectorAll('.diag-card').forEach(card => {
+        card.addEventListener('click', () => {
+          state.selectedDetail = card.dataset.detail;
+          updateDetailBox(computeAllMetrics());
+        });
+      });
+
+      // ۵. کنترل‌های سربرگ ۳ (سناریوها، فست‌شارژ، پخش خودکار، اسلایدر و کلیک روی نمودار)
+      document.querySelectorAll('.scen-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.scenario = btn.dataset.scen;
+          render24hChart(computeAllMetrics());
+        });
+      });
+
+      document.querySelectorAll('.crate-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.fastChargeRate = btn.dataset.crate;
+          render24hChart(computeAllMetrics());
+        });
+      });
+
+      document.getElementById('btnPlay24').addEventListener('click', togglePlay24);
+
+      document.getElementById('slHour24').addEventListener('input', e => {
+        state.hour24 = Number(e.target.value);
+        render24hChart(computeAllMetrics());
+      });
+
+      document.getElementById('chart24Svg').addEventListener('click', e => {
+        const svg = document.getElementById('chart24Svg');
+        const rect = svg.getBoundingClientRect();
+        if (rect.width <= 0) return;
+        const relX = ((e.clientX - rect.left) / rect.width) * 960;
+        const idx = Math.round(((relX - 72) / (888 - 72)) * 23);
+        state.hour24 = Math.max(0, Math.min(23, idx));
+        render24hChart(computeAllMetrics());
+      });
+
+      // ۶. ردیابی تغییر اندازه صفحه برای خطوط دیاگرام
+      const wrapper = document.getElementById('diagramWrapper');
+      if (typeof ResizeObserver !== 'undefined' && wrapper) {
+        const ro = new ResizeObserver(() => {
+          if (state.tab === 'tab2') drawDiagramLines();
+        });
+        ro.observe(wrapper);
+      }
+      window.addEventListener('resize', () => {
+        if (state.tab === 'tab2') drawDiagramLines();
+      });
+
+      // اجرای اولیه کامل
+      syncAllTabs();
+      switchTab('tab1');
+    });
+  </script>
+</body>
+</html>
